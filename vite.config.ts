@@ -7,6 +7,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2}"],
+        navigateFallbackDenylist: [/^\/api\//]
+      },
       includeAssets: ["icons/buurtboerderij.svg", "icons/apple-touch-icon.png"],
       manifest: {
         id: "/",

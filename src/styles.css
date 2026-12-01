@@ -57,8 +57,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8aab79; outline-
 .section-heading h2 { margin: 0; font: 500 23px/1.2 Georgia, "Times New Roman", serif; color: var(--green-900); }
 .text-button { min-height: 40px; padding: 0 2px; display: inline-flex; align-items: center; gap: 5px; border: 0; color: var(--green-800); background: transparent; font-size: 12px; font-weight: 700; }
 .task-list { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
-.task-row { min-height: 68px; padding: 12px 15px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #edf0e9; cursor: pointer; }
-.task-row:last-child { border-bottom: 0; }
+.task-row-shell { min-height: 68px; display: flex; align-items: center; border-bottom: 1px solid #edf0e9; }
+.task-row-shell:last-child { border-bottom: 0; }
+.task-row { min-height: 68px; min-width: 0; flex: 1; padding: 12px 15px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .task-row input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .custom-check { width: 25px; height: 25px; display: grid; place-items: center; flex: 0 0 auto; border: 1.5px solid #b7c3b4; border-radius: 8px; color: transparent; background: #fff; }
 .task-row input:checked + .custom-check { color: #fff; border-color: var(--green-700); background: var(--green-700); }
@@ -67,6 +68,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8aab79; outline-
 .task-copy strong { color: var(--ink); font-size: 13px; font-weight: 650; line-height: 1.35; }
 .task-copy small { color: var(--muted); font-size: 11px; }
 .task-completed .task-copy strong { color: #889188; text-decoration: line-through; }
+
+.task-delete { min-height: 42px; margin-right: 10px; padding: 0 10px; border: 1px solid #e8ded8; border-radius: 10px; color: #855b4b; background: #fffaf7; font-size: 11px; font-weight: 700; }
+.task-delete:active { background: #f8ece5; }
+.clear-board-button { min-height: 38px; padding: 0 10px; border: 1px solid #e8ded8; border-radius: 10px; color: #855b4b; background: #fffaf7; font-size: 11px; font-weight: 700; }
+.clear-board-button:disabled { opacity: .45; cursor: not-allowed; }
+.clear-confirmation { margin: 0 0 13px; padding: 14px; border: 1px solid #ead8c9; border-radius: 14px; background: #fff8f1; }
+.clear-confirmation strong { color: #704b37; font-size: 13px; }
+.clear-confirmation p { margin: 5px 0 12px; color: #886b5a; font-size: 11px; }
+.clear-confirmation > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.confirm-clear-button, .cancel-clear-button { min-height: 42px; padding: 0 12px; border-radius: 10px; font-size: 11px; font-weight: 750; }
+.confirm-clear-button { border: 1px solid #885e47; color: #fff; background: #885e47; }
+.cancel-clear-button { border: 1px solid #e6d9cd; color: #745b4c; background: #fff; }
+
 .quick-links { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .quick-link { width: 100%; min-height: 76px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); border-radius: 15px; background: var(--paper); color: var(--ink); }
 .quick-link > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; }
