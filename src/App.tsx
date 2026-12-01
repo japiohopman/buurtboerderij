@@ -1,0 +1,306 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { demoTasks, mepTasks, recipes, storageLocations, type AppSection, type KitchenTask, type RecipeSummary } from "./data/demoData";
+import { Icon, type IconName } from "./components/Icon";
+
+const navigation: { id: AppSection; label: string; icon: IconName }[] = [
+  { id: "today", label: "Vandaag", icon: "home" },
+  { id: "board", label: "Keukenbord", icon: "board" },
+  { id: "mep", label: "MEP", icon: "chef" },
+  { id: "recipes", label: "Recepten", icon: "book" },
+  { id: "stock", label: "Voorraad", icon: "stock" }
+];
+
+const titles: Record<AppSection, { title: string; subtitle: string }> = {
+  today: { title: "Vandaag", subtitle: "Het overzicht voor de keuken." },
+  board: { title: "Keukenbord", subtitle: "Taken en producten die bijna op zijn." },
+  mep: { title: "Mise-en-place", subtitle: "Wat moet er voorbereid worden?" },
+  recipes: { title: "Recepten", subtitle: "Zoek bereidingen en gerechten op." },
+  stock: { title: "Waar staat het?", subtitle: "De bekende opslaglocaties in de keuken." }
+};
+
+function SectionButton({ section, active, onSelect, compact = false }: {
+  section: (typeof navigation)[number];
+  active: boolean;
+  onSelect: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <button className={`nav-button ${active ? "is-active" : ""} ${compact ? "nav-button-compact" : ""}`}
+      type="button" onClick={onSelect} aria-current={active ? "page" : undefined}>
+      <Icon name={section.icon} size={21} />
+      <span>{section.label}</span>
+    </button>
+  );
+}
+
+function StatusTag({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "green" | "amber" }) {
+  return <span className={`status-tag status-${tone}`}>{children}</span>;
+}
+
+function PageIntro({ section }: { section: AppSection }) {
+  const page = titles[section];
+  return (
+    <div className="page-intro">
+      <div>
+        <p className="eyebrow">BUURTBOERDERIJ · KEUKEN</p>
+        <h1>{page.title}</h1>
+        <p className="page-subtitle">{page.subtitle}</p>
+      </div>
+      <div className="profile-mark" aria-label="Buurtboerderij">B</div>
+    </div>
+  );
+}
+
+function DemoNotice() {
+  return (
+    <div className="demo-notice" role="note">
+      <Icon name="info" size={18} />
+      <span>Proefopzet: voorbeeldgegevens. Afvinken en toevoegen wordt niet opgeslagen of gedeeld.</span>
+    </div>
+  );
+}
+
+function MetricCard({ label, value, note, icon }: { label: string; value: string; note: string; icon: IconName }) {
+  return (
+    <div className="metric-card">
+      <span className="metric-icon"><Icon name={icon} size={19} /></span>
+      <span className="metric-label">{label}</span>
+      <strong>{value}</strong>
+      <span className="metric-note">{note}</span>
+    </div>
+  );
+}
+
+function TaskList({ tasks, onToggle }: { tasks: KitchenTask[]; onToggle: (id: string) => void }) {
+  return (
+    <div className="task-list">
+      {tasks.map((task) => (
+        <label className={`task-row ${task.completed ? "task-completed" : ""}`} key={task.id}>
+          <input type="checkbox" checked={task.completed} onChange={() => onToggle(task.id)} />
+          <span className="custom-check"><Icon name="check" size={15} /></span>
+          <span className="task-copy"><strong>{task.title}</strong><small>{task.area}</small></span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function TodayPage({ onNavigate }: { onNavigate: (section: AppSection) => void }) {
+  const [tasks, setTasks] = useState(demoTasks);
+  const completed = tasks.filter((task) => task.completed).length;
+  const today = new Intl.DateTimeFormat("nl-NL", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+
+  function toggleTask(id: string) {
+    setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  }
+
+  return (
+    <>
+      <section className="welcome-panel">
+        <div>
+          <p className="eyebrow light-eyebrow">{today}</p>
+          <h2>Fijn dat je er bent.</h2>
+          <p>Hier vind je wat er vandaag in de keuken speelt.</p>
+        </div>
+        <div className="welcome-sun" aria-hidden="true">✳</div>
+      </section>
+      <div className="metric-grid">
+        <MetricCard label="Open taken" value={String(tasks.length - completed)} note="Voorbeeldtaken" icon="list" />
+        <MetricCard label="Opslagplekken" value={String(storageLocations.length)} note="In inventarisatie" icon="stock" />
+      </div>
+      <section className="content-section">
+        <div className="section-heading">
+          <div><p className="eyebrow">WERKLIJST</p><h2>Voorbeeld voor vandaag</h2></div>
+          <button className="text-button" type="button" onClick={() => onNavigate("mep")}>Bekijk MEP <Icon name="arrow" size={16} /></button>
+        </div>
+        <TaskList tasks={tasks.slice(0, 3)} onToggle={toggleTask} />
+      </section>
+      <section className="quick-links">
+        <button className="quick-link" type="button" onClick={() => onNavigate("recipes")}>
+          <span className="quick-icon"><Icon name="book" size={22} /></span>
+          <span><strong>Recept opzoeken</strong><small>Bekijk gerechten en bereidingen</small></span>
+          <Icon name="arrow" size={18} />
+        </button>
+        <button className="quick-link" type="button" onClick={() => onNavigate("stock")}>
+          <span className="quick-icon"><Icon name="pin" size={22} /></span>
+          <span><strong>Waar staat het?</strong><small>Zoek een product of opslagplek</small></span>
+          <Icon name="arrow" size={18} />
+        </button>
+      </section>
+    </>
+  );
+}
+
+function BoardPage() {
+  const [tasks, setTasks] = useState(demoTasks);
+  const [newTask, setNewTask] = useState("");
+
+  function toggleTask(id: string) {
+    setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  }
+
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = newTask.trim();
+    if (!title) return;
+    setTasks((current) => [{ id: `local-${Date.now()}`, title, area: "Toegevoegd in deze proefopzet", completed: false }, ...current]);
+    setNewTask("");
+  }
+
+  return (
+    <>
+      <section className="content-section">
+        <div className="section-heading">
+          <div><p className="eyebrow">SAMENWERKEN</p><h2>Te doen</h2></div>
+          <StatusTag tone="amber">Voorbeeld</StatusTag>
+        </div>
+        <form className="add-task-form" onSubmit={addTask}>
+          <label className="sr-only" htmlFor="new-task">Nieuwe taak</label>
+          <input id="new-task" value={newTask} onChange={(event) => setNewTask(event.target.value)} placeholder="Welke taak moet erbij?" />
+          <button className="primary-button icon-button" type="submit" aria-label="Taak toevoegen"><Icon name="plus" /></button>
+        </form>
+        <TaskList tasks={tasks} onToggle={toggleTask} />
+      </section>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">VOORRAADSIGNAAL</p><h2>Bijna op</h2></div></div>
+        <div className="empty-state">
+          <span className="empty-icon"><Icon name="package" size={25} /></span>
+          <strong>Hier komen producten die bijna op zijn.</strong>
+          <p>Bijvoorbeeld melk, eieren, uien of bloem. In deze proefopzet worden meldingen nog niet gedeeld of bewaard.</p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function MepPage() {
+  const [tasks, setTasks] = useState(mepTasks);
+  function toggleTask(id: string) {
+    setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  }
+  return (
+    <>
+      <section className="callout-card">
+        <div className="callout-icon"><Icon name="clock" size={22} /></div>
+        <div><strong>Voorbereiden voor de werkdag</strong><p>De eerste taken zijn gekoppeld aan de koelwerkbank en de bakkerij. De definitieve hoeveelheden en tijden vullen we later met jullie in.</p></div>
+      </section>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">KEUKEN · KWB1</p><h2>Koelwerkbank</h2></div><StatusTag tone="green">Prep</StatusTag></div>
+        <TaskList tasks={tasks.filter((task) => task.area.startsWith("KWB1"))} onToggle={toggleTask} />
+      </section>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">BAKKERIJ</p><h2>Deeg & taarten</h2></div></div>
+        <TaskList tasks={tasks.filter((task) => task.area === "Bakkerij")} onToggle={toggleTask} />
+        <p className="helper-text">Harde-wenerdeeg krijgt straks een eigen recept met rusttijd, werkwijze en een terugkerende voorbereiding in de planning.</p>
+      </section>
+    </>
+  );
+}
+
+function RecipeTile({ recipe }: { recipe: RecipeSummary }) {
+  return (
+    <article className="recipe-card">
+      {recipe.image ? <img className="recipe-image" src={recipe.image} alt="Broodje oude kaas met tomaat, groen en oude kaas" /> :
+        <div className="recipe-placeholder"><Icon name={recipe.kind === "bakery" ? "chef" : "book"} size={28} /></div>}
+      <div className="recipe-body">
+        <div className="recipe-meta"><span>{recipe.category}</span>{recipe.price && <strong>{recipe.price}</strong>}</div>
+        <h3>{recipe.name}</h3>
+        <p>{recipe.description}</p>
+        {recipe.ingredients && <div className="ingredient-chips">{recipe.ingredients.map((ingredient) => <span key={ingredient}>{ingredient}</span>)}</div>}
+        {recipe.location && <p className="location-line"><Icon name="pin" size={14} /> {recipe.location}</p>}
+        <div className="recipe-footer">
+          <StatusTag tone={recipe.status === "in-progress" ? "green" : "amber"}>{recipe.status === "in-progress" ? "Basis bekend" : "Recept aanvullen"}</StatusTag>
+          <span className="muted-small">Recept in opbouw</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function RecipesPage() {
+  const lunch = recipes.filter((recipe) => recipe.kind === "dish");
+  const prep = recipes.filter((recipe) => recipe.kind === "preparation");
+  const bakery = recipes.filter((recipe) => recipe.kind === "bakery");
+  return (
+    <>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">LUNCH</p><h2>Gerechten</h2></div><StatusTag>1 voorbeeld</StatusTag></div>
+        <div className="recipe-grid">{lunch.map((recipe) => <RecipeTile key={recipe.id} recipe={recipe} />)}</div>
+      </section>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">KOELWERKBANK</p><h2>Basisbereidingen</h2></div></div>
+        <div className="recipe-grid">{prep.map((recipe) => <RecipeTile key={recipe.id} recipe={recipe} />)}</div>
+      </section>
+      <section className="content-section">
+        <div className="section-heading"><div><p className="eyebrow">EIGEN BAKKERIJ</p><h2>Deeg & taarten</h2></div></div>
+        <div className="recipe-grid">{bakery.map((recipe) => <RecipeTile key={recipe.id} recipe={recipe} />)}</div>
+      </section>
+      <div className="note-panel"><Icon name="info" size={18} /><p>Dit zijn startkaarten. We vullen hoeveelheden, stap-voor-stap werkwijzen, foto's, allergenen en bewaarinformatie aan op basis van jullie echte recepten.</p></div>
+    </>
+  );
+}
+
+function StockPage() {
+  return (
+    <>
+      <section className="callout-card">
+        <div className="callout-icon"><Icon name="pin" size={22} /></div>
+        <div><strong>Zoek op plek, niet alleen op product.</strong><p>Elke kast, koelkast en werkplek krijgt straks een herkenbare code. Zo kan iedereen iets terugvinden.</p></div>
+      </section>
+      <div className="location-grid">
+        {storageLocations.map((location) => (
+          <article className="location-card" key={location.id}>
+            <div className="location-card-top">
+              <span className="location-code">{location.id}</span>
+              <StatusTag tone={location.status === "known" ? "green" : "amber"}>{location.status === "known" ? "Bekend" : "Nog controleren"}</StatusTag>
+            </div>
+            <h3>{location.name}</h3>
+            <p className="location-area">{location.area}</p>
+            <p>{location.description}</p>
+            <div className="location-items">{location.items.map((item) => <span key={item}>{item}</span>)}</div>
+          </article>
+        ))}
+      </div>
+      <p className="helper-text">De opslaglijst is voorlopig en nog niet compleet. Plankindeling, hoeveelheden en bewaarinstructies volgen na de inventarisatie.</p>
+    </>
+  );
+}
+
+export default function App() {
+  const [activeSection, setActiveSection] = useState<AppSection>("today");
+
+  function renderPage() {
+    switch (activeSection) {
+      case "today": return <TodayPage onNavigate={setActiveSection} />;
+      case "board": return <BoardPage />;
+      case "mep": return <MepPage />;
+      case "recipes": return <RecipesPage />;
+      case "stock": return <StockPage />;
+      default: return <TodayPage onNavigate={setActiveSection} />;
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand-lockup">
+          <span className="brand-symbol">B</span>
+          <span><strong>Buurtboerderij</strong><small>Keukenassistent</small></span>
+        </div>
+        <span className="topbar-label">Samen maken we de keuken overzichtelijk</span>
+      </header>
+      <aside className="desktop-navigation" aria-label="Hoofdnavigatie">
+        {navigation.map((section) => <SectionButton key={section.id} section={section} active={activeSection === section.id} onSelect={() => setActiveSection(section.id)} />)}
+      </aside>
+      <main className="app-main">
+        <PageIntro section={activeSection} />
+        <DemoNotice />
+        {renderPage()}
+        <footer className="app-footer">Buurtboerderij · Keukenassistent <span>eerste proefopzet</span></footer>
+      </main>
+      <nav className="mobile-navigation" aria-label="Hoofdnavigatie">
+        {navigation.map((section) => <SectionButton key={section.id} section={section} active={activeSection === section.id} onSelect={() => setActiveSection(section.id)} compact />)}
+      </nav>
+    </div>
+  );
+}
