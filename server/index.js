@@ -4,7 +4,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
-import { createServer as createViteServer } from "vite";
 
 const isDevelopment = process.argv[2] === "dev";
 const app = express();
@@ -158,6 +157,7 @@ app.post("/api/access/logout", (_request, response) => {
 });
 
 if (isDevelopment) {
+  const { createServer: createViteServer } = await import("vite");
   const vite = await createViteServer({
     configFile: path.resolve(process.cwd(), "vite.config.ts"),
     server: { middlewareMode: true },
