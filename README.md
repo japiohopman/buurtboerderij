@@ -31,7 +31,7 @@ npm run preview
 
 ## Belangrijk: proefopzet
 
-De gegevens in `src/data/demoData.ts` zijn voorbeeldgegevens op basis van de eerste inventarisatie. Interacties zoals taken afvinken en toevoegen werken alleen lokaal in de huidige browsersessie. Er is nog geen database, login, gedeelde realtime opslag of definitieve voedselveiligheidslogica aangesloten.
+De gegevens in `src/data/demoData.ts` zijn voorbeeldgegevens op basis van de eerste inventarisatie. Interacties zoals taken afvinken en toevoegen werken alleen tijdelijk in het geopende scherm. Wisselen van scherm of vernieuwen zet deze demo-acties terug. Er is nog geen database, login, gedeelde realtime opslag of definitieve voedselveiligheidslogica aangesloten.
 
 Vertrouw deze proefgegevens dus niet als actuele voorraad-, allergenen- of bewaarregistratie.
 

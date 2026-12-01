@@ -55,7 +55,7 @@ function DemoNotice() {
   return (
     <div className="demo-notice" role="note">
       <Icon name="info" size={18} />
-      <span>Proefopzet: dit zijn voorbeeldgegevens. Er is nog geen gedeelde database.</span>
+      <span>Proefopzet: voorbeeldgegevens. Afvinken en toevoegen wordt niet opgeslagen of gedeeld.</span>
     </div>
   );
 }
