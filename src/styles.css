@@ -164,3 +164,100 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8aab79; outline-
   .welcome-sun { font-size: 52px; }
   .page-subtitle { font-size: 12px; }
 }
+
+
+/* Welcome screen and shared four-digit access gate */
+.lock-button {
+  min-height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(255,255,255,.08);
+  font-size: 12px;
+  font-weight: 700;
+}
+.access-gate {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(34px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: #e8e5dc;
+}
+.access-background, .access-overlay {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.access-background { object-fit: cover; object-position: center center; }
+.access-overlay {
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(29,48,35,.02) 28%, rgba(29,48,35,.15) 52%, rgba(29,48,35,.48) 100%);
+}
+.access-card {
+  width: min(100%, 390px);
+  margin: 0 auto 24px;
+  padding: 24px 22px 18px;
+  border: 1px solid rgba(255,255,255,.6);
+  border-radius: 24px;
+  color: var(--green-900);
+  background: rgba(255,254,250,.96);
+  box-shadow: 0 18px 55px rgba(23,36,26,.22);
+  text-align: center;
+  backdrop-filter: blur(12px);
+}
+.access-eyebrow { margin: 0 0 5px; color: var(--green-700); font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+.access-card h1 { margin: 0; font: 500 29px/1.1 Georgia, "Times New Roman", serif; }
+.access-instruction { margin: 12px 0 18px; color: #637164; font-size: 13px; }
+.pin-dots { min-height: 18px; margin: 0 0 18px; display: flex; justify-content: center; gap: 14px; }
+.pin-dot { width: 13px; height: 13px; border: 1.5px solid #9daa98; border-radius: 50%; background: transparent; }
+.pin-dot-filled { border-color: var(--green-800); background: var(--green-800); }
+.pin-keypad { width: min(100%, 270px); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.pin-key {
+  min-width: 0;
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e1e6dc;
+  border-radius: 14px;
+  color: var(--green-900);
+  background: #f7f8f2;
+  font-size: 21px;
+  font-weight: 650;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-key:active:not(:disabled) { background: #e8eee2; transform: scale(.98); }
+.pin-key:disabled { opacity: .48; cursor: not-allowed; }
+.pin-key-spacer { min-height: 54px; }
+.pin-delete { font-size: 24px; color: #788477; }
+.access-message { min-height: 34px; margin: 15px 0 0; color: #748073; font-size: 11px; line-height: 1.45; }
+.access-retry { min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; color: var(--green-900); background: var(--green-100); font-size: 12px; font-weight: 700; }
+.access-footer { position: absolute; bottom: max(9px, env(safe-area-inset-bottom)); left: 0; width: 100%; color: rgba(255,255,255,.88); font-size: 9px; font-weight: 700; letter-spacing: .17em; text-align: center; text-shadow: 0 1px 5px rgba(0,0,0,.4); }
+
+@media (max-width: 380px) {
+  .access-card { margin-bottom: 20px; padding: 20px 16px 14px; }
+  .pin-key { min-height: 50px; }
+}
+@media (min-width: 700px) {
+  .access-gate { align-items: center; }
+  .access-card { margin-bottom: 0; }
+}
+@media (max-height: 740px) {
+  .access-card { padding-top: 16px; padding-bottom: 12px; }
+  .pin-key { min-height: 46px; }
+  .pin-keypad { gap: 6px; }
+  .access-instruction { margin: 8px 0 12px; }
+  .pin-dots { margin-bottom: 12px; }
+}
