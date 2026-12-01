@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icons/buurtboerderij.svg"],
+      includeAssets: ["icons/buurtboerderij.svg", "icons/apple-touch-icon.png"],
       manifest: {
         id: "/",
         name: "Buurtboerderij Keuken",
