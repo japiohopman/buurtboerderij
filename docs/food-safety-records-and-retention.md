@@ -11,7 +11,7 @@ Dit document legt de eerste functionele afspraken vast voor de keukenapp. Het is
 | HACCP-registraties | 24 maanden als voorlopige standaard | Archiveren; niet wissen via het gewone gebruikersscherm |
 | HACCP-correcties | Bewaren bij de oorspronkelijke registratie | Correctie als nieuwe gebeurtenis vastleggen, niet stil overschrijven |
 
-De exacte bewaartermijn voor HACCP-gegevens moet per registratietype worden getoetst aan de toepasselijke hygiënecode, producthoudbaarheid en traceerbaarheidsbehoefte. De EU-regelgeving schrijft een passende termijn voor die rekening houdt met aard en omvang van het levensmiddelenbedrijf; zij stelt niet één algemene termijn van precies twee jaar vast. Zie Verordening (EG) nr. 852/2004, artikel 5 en bijlage I, deel III, en de Commissie-mededeling over HACCP-documentatie.
+De exacte bewaartermijn voor HACCP-gegevens moet per registratietype worden getoetst aan de toepasselijke hygiënecode, producthoudbaarheid en traceerbaarheidsbehoefte. EU-regels vragen om een passende termijn die rekening houdt met aard en omvang van het levensmiddelenbedrijf; er is geen universele wettelijke termijn van precies twee jaar voor alle HACCP-registraties. Documentatie moet bovendien lang genoeg beschikbaar blijven voor traceerbaarheid en officiële controle. Zie Verordening (EG) nr. 852/2004, artikel 5 en bijlage I, deel III, en de Commissie-mededeling over HACCP-documentatie.
 
 ## 2. HACCP-registraties
 
