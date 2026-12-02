@@ -24,7 +24,7 @@ Maak eerst een lokale omgevingsconfiguratie:
 Copy-Item .env.example .env
 ```
 
-Pas `APP_ACCESS_PIN` en `APP_SESSION_SECRET` aan in `.env`. Genereer een willekeurige sessiesleutel met:
+Pas `APP_ACCESS_PIN`, `APP_SESSION_SECRET` en `SUPABASE_SECRET_KEY` aan in `.env`. Haal de secret key uit Supabase → Project Settings → API Keys. Gebruik alleen de `sb_secret_...`-sleutel en commit `.env` nooit. Genereer een willekeurige sessiesleutel met:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
@@ -55,12 +55,12 @@ npm start
 ## Omgevingsvariabelen en database
 
 - `APP_ACCESS_PIN` en `APP_SESSION_SECRET` zijn servergeheimen.
-- `SUPABASE_URL` en `SUPABASE_SECRET_KEY` zijn uitsluitend voor de Node-server.
+- `SUPABASE_URL` en `SUPABASE_SECRET_KEY` zijn uitsluitend voor de Node-server. De URL is voor het Buurtboerderij-project ingevuld; vul zelf de `sb_secret_...`-sleutel in.
 - Er komen geen Supabase-sleutels of directe databaseverbindingen in de browser.
 - De server controleert de PIN-sessie en voert daarna toegestane databasebewerkingen uit.
 - Het aparte Supabase-project voor Buurtboerderij is actief in `eu-west-1` (Ierland).
-- De eerste databasefundering is toegepast via drie Supabase-migraties.
-- De app gebruikt de database nog niet vanuit de Node-API; dat is de volgende integratiestap.
+- De databasefundering is vastgelegd in vier Supabase-migraties.
+- De Node-API haalt ruimtes, apparaten en opslaglocaties op uit Supabase via een PIN-beveiligde serverroute.
 - Gebruik nooit een database van een ander project voor deze keukenapp.
 
 ## Bewaarafspraken en voedselveiligheid
@@ -75,7 +75,7 @@ Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-ret
 
 ## Belangrijk: proefopzet
 
-Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. De Supabase-database en tabellen bestaan, maar de app heeft nog geen live datastromen, realtime opslag of HACCP-invoerschermen. MEP-expiratie is wel op databaseniveau ingepland; de app gebruikt deze opslag nog niet. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
+Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. De opslaginventaris is gekoppeld aan Supabase. Het whiteboard, MEP, recepten, voorraadpartijen en HACCP-invoerschermen gebruiken nog geen live opslag. MEP-expiratie is wel op databaseniveau ingepland. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
 
 ## Structuur
 
