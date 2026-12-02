@@ -1,6 +1,6 @@
 # Buurtboerderij – database- en gegevensmodel v1
 
-Dit document beschrijft de beoogde database voor de keukenassistent. Het is een ontwerpbesluit voor de eerste implementatie; er is nog geen Buurtboerderij-Supabase-project gekoppeld en er zijn nog geen tabellen aangemaakt.
+Dit document beschrijft het gegevensmodel van de keukenassistent en maakt onderscheid tussen de onderdelen die al in Supabase zijn aangemaakt en de onderdelen die nog op de planning staan. Het aparte Buurtboerderij-Supabase-project is actief. De eerste databasefundering bevat 21 tabellen in het `public`-schema, met RLS ingeschakeld en toegang uitsluitend via de server. De toegepaste migraties staan in `supabase/migrations/`.
 
 ## Ontwerpprincipes
 
@@ -23,7 +23,7 @@ Dit document beschrijft de beoogde database voor de keukenassistent. Het is een 
 | Menu en ideeën | `weekly_menu_items`, `soup_suggestions` | Weekplanning en ideeën voor soep van de week |
 | Keukenbord | `kitchen_board_items` | Losse taken en signalen zoals 'bijna op' |
 | MEP | `mep_templates`, `mep_runs`, `mep_tasks` | Herbruikbare voorbereidingstaken en dag-/weeklijsten |
-| Voedselveiligheid | `haccp_entries`, `haccp_corrections` | Temperatuur-, schoonmaak-, ontvangst-, koel- en overige controles |
+| Voedselveiligheid | `haccp_records`, `haccp_corrections` | Temperatuur-, schoonmaak-, ontvangst-, koel- en overige controles |
 | Bewaarbeleid | `data_retention_policies` | Instellingen per gegevenssoort; verwijderen wordt expliciet geregeld |
 
 ## Ruimtes, apparatuur en plattegrond
@@ -66,7 +66,7 @@ De applicatie mag allergenen niet stilzwijgend afleiden en als definitief presen
 
 ## HACCP en audittrail
 
-`haccp_entries` wordt een append-only registratielog voor onder meer:
+`haccp_records` wordt een append-only registratielog voor onder meer:
 
 - Koelkast-, vriezer- en koelwerkbanktemperaturen.
 - Ontvangstcontroles en product-/partijcontroles.
@@ -100,12 +100,11 @@ Omdat de PIN gedeeld is, kan hij niet aantonen welke medewerker iets heeft uitge
 
 ## Implementatievolgorde
 
-1. Een apart Supabase-project voor Buurtboerderij aanmaken; nooit een project van The Vinyl Drop hergebruiken.
-2. Het datamodel als versiebeheerste Supabase-migratie aanmaken en lokaal/tegen het lege Buurtboerderij-project testen.
-3. RLS, SQL-privileges, policies en server-side databaseverbinding controleren.
-4. Als eerste echte datastromen bouwen: keukenbord, MEP, opslaglocaties en recepten.
-5. Daarna productpartijen, allergenen, weekmenu en soepideeën.
-6. HACCP-registraties en bewaarschema's pas activeren nadat de procedures en termijnen met de keuken zijn gevalideerd.
+1. Het aparte Buurtboerderij-project in de werkorganisatie aanmaken; dit is uitgevoerd.
+2. De eerste drie migraties voor keukenbasis, weekmenu/soepideeën en MEP-opruiming toepassen en in Git vastleggen; dit is uitgevoerd.
+3. RLS en SQL-privileges controleren: anon/authenticated hebben geen schema- of tabeltoegang; de backend gebruikt de serverrol.
+4. De Node-API verbinden met Supabase via uitsluitend server-side `SUPABASE_URL` en `SUPABASE_SECRET_KEY`; dit is uitgevoerd voor de keukeninventaris en het gedeelde keukenbord.
+5. De resterende datastromen bouwen: MEP, recepten, productpartijen, gecontroleerde allergenen en HACCP-registraties.
 
 ## Belangrijke Supabase-platformnotitie
 
