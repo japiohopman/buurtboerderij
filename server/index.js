@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
+import { fetchKitchenLocations, isSupabaseConfigured } from "./supabase-rest.js";
 
 const isDevelopment = process.argv[2] === "dev";
 const app = express();
@@ -144,6 +145,33 @@ app.post("/api/access/verify", (request, response) => {
 
   attemptsByIp.set(ipAddress, attempt);
   return response.status(401).json({ error: "De code klopt niet. Probeer het opnieuw." });
+});
+
+app.get("/api/kitchen/locations", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+
+  if (!hasValidSession(request)) {
+    return response.status(401).json({ error: "Voer eerst de toegangscode in." });
+  }
+
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({
+      error: "De databaseverbinding is nog niet ingesteld. Vul SUPABASE_URL en SUPABASE_SECRET_KEY in het serverbestand .env in."
+    });
+  }
+
+  try {
+    const locations = await fetchKitchenLocations();
+    return response.json(locations);
+  } catch (error) {
+    const status = error?.name === "AbortError" || error?.name === "TimeoutError" ? 504 : 502;
+    console.error("Keukeninventaris kon niet uit Supabase worden gelezen:", error?.message || "Onbekende fout");
+    return response.status(status).json({
+      error: status === 504
+        ? "De database reageert te langzaam. Probeer het opnieuw."
+        : "De keukeninventaris kon niet worden geladen. Controleer de databaseverbinding."
+    });
+  }
 });
 
 app.post("/api/access/logout", (_request, response) => {

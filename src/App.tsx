@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { demoTasks, mepTasks, recipes, storageLocations, type AppSection, type KitchenTask, type RecipeSummary } from "./data/demoData";
 import { Icon, type IconName } from "./components/Icon";
 import { AccessGate } from "./components/AccessGate";
+import type { Tables } from "./lib/supabase/database.types";
 
 const navigation: { id: AppSection; label: string; icon: IconName }[] = [
   { id: "today", label: "Vandaag", icon: "home" },
@@ -269,28 +270,183 @@ function RecipesPage() {
   );
 }
 
+type KitchenAreaRecord = Pick<Tables<"kitchen_areas">,
+  "id" | "code" | "name" | "description" | "parent_area_id" | "sort_order"
+>;
+
+type KitchenEquipmentRecord = Pick<Tables<"kitchen_equipment">,
+  "id" | "area_id" | "code" | "name" | "equipment_type" | "notes" |
+  "temperature_min_c" | "temperature_max_c" | "haccp_monitoring_enabled"
+>;
+
+type StorageLocationRecord = Pick<Tables<"storage_locations">,
+  "id" | "area_id" | "equipment_id" | "parent_location_id" | "code" |
+  "name" | "description" | "shelf_label" | "sort_order"
+>;
+
+interface KitchenLocationsResponse {
+  areas: KitchenAreaRecord[];
+  equipment: KitchenEquipmentRecord[];
+  storageLocations: StorageLocationRecord[];
+}
+
+const equipmentTypeLabels: Record<string, string> = {
+  refrigerator: "Koelkast",
+  freezer: "Vriezer",
+  refrigerated_workbench: "Koelwerkbank",
+  oven: "Oven",
+  fryer: "Friteuse",
+  dishwasher: "Vaatwasser",
+  other: "Overig"
+};
+
 function StockPage() {
+  const [inventory, setInventory] = useState<KitchenLocationsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [databaseError, setDatabaseError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/kitchen/locations", {
+      credentials: "same-origin",
+      cache: "no-store"
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(typeof payload.error === "string" ? payload.error : "De keukeninventaris kon niet worden geladen.");
+        }
+        return payload as KitchenLocationsResponse;
+      })
+      .then((payload) => {
+        if (!active) return;
+        setInventory(payload);
+        setDatabaseError("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setDatabaseError(error instanceof Error ? error.message : "De keukeninventaris kon niet worden geladen.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const areasById = new Map((inventory?.areas ?? []).map((area) => [area.id, area]));
+  const equipmentById = new Map((inventory?.equipment ?? []).map((equipment) => [equipment.id, equipment]));
+
   return (
     <>
       <section className="callout-card">
         <div className="callout-icon"><Icon name="pin" size={22} /></div>
-        <div><strong>Zoek op plek, niet alleen op product.</strong><p>Elke kast, koelkast en werkplek krijgt straks een herkenbare code. Zo kan iedereen iets terugvinden.</p></div>
+        <div>
+          <strong>Zoek op plek, niet alleen op product.</strong>
+          <p>Elke kast, koelkast en werkplek krijgt een herkenbare code. Deze lijst komt nu uit de gedeelde keukeninventaris.</p>
+        </div>
       </section>
-      <div className="location-grid">
-        {storageLocations.map((location) => (
-          <article className="location-card" key={location.id}>
-            <div className="location-card-top">
-              <span className="location-code">{location.id}</span>
-              <StatusTag tone={location.status === "known" ? "green" : "amber"}>{location.status === "known" ? "Bekend" : "Nog controleren"}</StatusTag>
+
+      {loading && (
+        <div className="empty-state" role="status">
+          <strong>Keukeninventaris laden…</strong>
+          <p>We halen de apparaten en opslagplekken op.</p>
+        </div>
+      )}
+
+      {inventory && (
+        <>
+          <section className="content-section">
+            <div className="section-heading">
+              <div><p className="eyebrow">KEUKENINVENTARIS</p><h2>Apparaten</h2></div>
+              <StatusTag tone="green">Gedeelde database</StatusTag>
             </div>
-            <h3>{location.name}</h3>
-            <p className="location-area">{location.area}</p>
-            <p>{location.description}</p>
-            <div className="location-items">{location.items.map((item) => <span key={item}>{item}</span>)}</div>
-          </article>
-        ))}
-      </div>
-      <p className="helper-text">De opslaglijst is voorlopig en nog niet compleet. Plankindeling, hoeveelheden en bewaarinstructies volgen na de inventarisatie.</p>
+            <div className="location-grid">
+              {inventory.equipment.map((equipment) => {
+                const area = equipment.area_id ? areasById.get(equipment.area_id) : undefined;
+                const hasTemperatureRange = equipment.temperature_min_c !== null || equipment.temperature_max_c !== null;
+                return (
+                  <article className="location-card" key={equipment.id}>
+                    <div className="location-card-top">
+                      <span className="location-code">{equipment.code}</span>
+                      <StatusTag tone="neutral">{equipmentTypeLabels[equipment.equipment_type] ?? "Apparaat"}</StatusTag>
+                    </div>
+                    <h3>{equipment.name}</h3>
+                    <p className="location-area">{area?.name ?? "Ruimte nog niet gekoppeld"}</p>
+                    {equipment.notes && <p>{equipment.notes}</p>}
+                    <p className="helper-text">
+                      {hasTemperatureRange
+                        ? `Ingestelde temperatuurgrens: ${equipment.temperature_min_c ?? "—"} tot ${equipment.temperature_max_c ?? "—"} °C`
+                        : "Temperatuurgrenzen nog niet ingevuld."}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="content-section">
+            <div className="section-heading">
+              <div><p className="eyebrow">OPSLAGLOCATIES</p><h2>Wat staat waar?</h2></div>
+              <StatusTag>{inventory.storageLocations.length} plekken</StatusTag>
+            </div>
+            <div className="location-grid">
+              {inventory.storageLocations.map((location) => {
+                const area = areasById.get(location.area_id);
+                const equipment = location.equipment_id ? equipmentById.get(location.equipment_id) : undefined;
+                return (
+                  <article className="location-card" key={location.id}>
+                    <div className="location-card-top">
+                      <span className="location-code">{location.code ?? "Locatie"}</span>
+                      <StatusTag tone="neutral">{equipment?.code ?? area?.code ?? "Opslag"}</StatusTag>
+                    </div>
+                    <h3>{location.name}</h3>
+                    <p className="location-area">
+                      {equipment ? equipment.name : area?.name ?? "Ruimte nog niet gekoppeld"}
+                      {location.shelf_label ? ` · ${location.shelf_label}` : ""}
+                    </p>
+                    {location.description && <p>{location.description}</p>}
+                  </article>
+                );
+              })}
+              {inventory.storageLocations.length === 0 && (
+                <div className="empty-state"><strong>Er zijn nog geen opslagplekken geregistreerd.</strong><p>Voeg ze later toe zodra de inventaris compleet is.</p></div>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+
+      {!inventory && !loading && (
+        <>
+          <div className="note-panel" role="status">
+            <Icon name="info" size={18} />
+            <p><strong>Voorbeeldweergave.</strong> {databaseError} De onderstaande lijst is nog geen live inventaris.</p>
+          </div>
+          <section className="content-section">
+            <div className="section-heading"><div><p className="eyebrow">VOORBEELDGEGEVENS</p><h2>Bekende opslagplekken</h2></div><StatusTag tone="amber">Niet live</StatusTag></div>
+            <div className="location-grid">
+              {storageLocations.map((location) => (
+                <article className="location-card" key={location.id}>
+                  <div className="location-card-top">
+                    <span className="location-code">{location.id}</span>
+                    <StatusTag tone={location.status === "known" ? "green" : "amber"}>{location.status === "known" ? "Bekend" : "Nog controleren"}</StatusTag>
+                  </div>
+                  <h3>{location.name}</h3>
+                  <p className="location-area">{location.area}</p>
+                  <p>{location.description}</p>
+                  <div className="location-items">{location.items.map((item) => <span key={item}>{item}</span>)}</div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      <p className="helper-text">De inventaris is nog niet compleet. Temperatuurgrenzen, hoeveelheden en ontbrekende plankindelingen vullen we pas in na controle op locatie.</p>
     </>
   );
 }
@@ -324,7 +480,7 @@ function KitchenApp({ onLock }: { onLock: () => void }) {
       </aside>
       <main className="app-main">
         <PageIntro section={activeSection} />
-        <DemoNotice />
+        {activeSection !== "stock" && <DemoNotice />}
         {renderPage()}
         <footer className="app-footer">Buurtboerderij · Keukenassistent <span>eerste proefopzet</span></footer>
       </main>
