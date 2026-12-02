@@ -55,13 +55,15 @@ npm start
 ## Omgevingsvariabelen en database
 
 - `APP_ACCESS_PIN` en `APP_SESSION_SECRET` zijn servergeheimen.
-- `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` zijn bedoeld voor de latere browserverbinding; publishable keys zijn niet geheim en moeten met RLS worden afgeschermd.
-- Een eventuele `SUPABASE_SECRET_KEY` blijft uitsluitend server-side en mag nooit een `VITE_`-prefix krijgen.
-- Er is nog geen Supabase-database aangesloten.
+- `SUPABASE_URL` en `SUPABASE_SECRET_KEY` zijn uitsluitend voor de Node-server.
+- Er komen geen Supabase-sleutels of directe databaseverbindingen in de browser.
+- De server controleert de PIN-sessie en voert daarna toegestane databasebewerkingen uit.
+- Er is nog geen apart Supabase-project voor Buurtboerderij aangesloten.
+- Gebruik nooit de bestaande database van een ander project voor deze keukenapp.
 
 ## Bewaarafspraken en voedselveiligheid
 
-Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-retention.md).
+Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-retention.md) en [docs/kitchen-database-model.md](docs/kitchen-database-model.md).
 
 - MEP-lijstjes: maximaal 7 dagen.
 - Keukenbord: per bullet wissen of het hele bord wissen na bevestiging.
