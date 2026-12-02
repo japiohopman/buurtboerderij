@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { demoTasks, mepTasks, recipes, storageLocations, type AppSection, type KitchenTask, type RecipeSummary } from "./data/demoData";
 import { Icon, type IconName } from "./components/Icon";
+import { AccessGate } from "./components/AccessGate";
 
 const navigation: { id: AppSection; label: string; icon: IconName }[] = [
   { id: "today", label: "Vandaag", icon: "home" },
@@ -71,15 +72,26 @@ function MetricCard({ label, value, note, icon }: { label: string; value: string
   );
 }
 
-function TaskList({ tasks, onToggle }: { tasks: KitchenTask[]; onToggle: (id: string) => void }) {
+function TaskList({ tasks, onToggle, onRemove }: {
+  tasks: KitchenTask[];
+  onToggle: (id: string) => void;
+  onRemove?: (id: string) => void;
+}) {
   return (
     <div className="task-list">
       {tasks.map((task) => (
-        <label className={`task-row ${task.completed ? "task-completed" : ""}`} key={task.id}>
-          <input type="checkbox" checked={task.completed} onChange={() => onToggle(task.id)} />
-          <span className="custom-check"><Icon name="check" size={15} /></span>
-          <span className="task-copy"><strong>{task.title}</strong><small>{task.area}</small></span>
-        </label>
+        <div className="task-row-shell" key={task.id}>
+          <label className={`task-row ${task.completed ? "task-completed" : ""}`}>
+            <input type="checkbox" checked={task.completed} onChange={() => onToggle(task.id)} />
+            <span className="custom-check"><Icon name="check" size={15} /></span>
+            <span className="task-copy"><strong>{task.title}</strong><small>{task.area}</small></span>
+          </label>
+          {onRemove && (
+            <button className="task-delete" type="button" onClick={() => onRemove(task.id)} aria-label={`Verwijder taak: ${task.title}`}>
+              Verwijder
+            </button>
+          )}
+        </div>
       ))}
     </div>
   );
@@ -134,9 +146,14 @@ function TodayPage({ onNavigate }: { onNavigate: (section: AppSection) => void }
 function BoardPage() {
   const [tasks, setTasks] = useState(demoTasks);
   const [newTask, setNewTask] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
 
   function toggleTask(id: string) {
     setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  }
+
+  function removeTask(id: string) {
+    setTasks((current) => current.filter((task) => task.id !== id));
   }
 
   function addTask(event: FormEvent<HTMLFormElement>) {
@@ -152,14 +169,26 @@ function BoardPage() {
       <section className="content-section">
         <div className="section-heading">
           <div><p className="eyebrow">SAMENWERKEN</p><h2>Te doen</h2></div>
-          <StatusTag tone="amber">Voorbeeld</StatusTag>
+          <button className="clear-board-button" type="button" disabled={tasks.length === 0} onClick={() => setConfirmClear(true)}>Wis hele bord</button>
         </div>
+        {confirmClear && (
+          <div className="clear-confirmation" role="alert">
+            <strong>Weet je zeker dat het hele bord leeg mag?</strong>
+            <p>Alle voorbeeldtaken worden uit dit scherm verwijderd.</p>
+            <div>
+              <button className="confirm-clear-button" type="button" onClick={() => { setTasks([]); setConfirmClear(false); }}>Ja, wis het bord</button>
+              <button className="cancel-clear-button" type="button" onClick={() => setConfirmClear(false)}>Annuleren</button>
+            </div>
+          </div>
+        )}
         <form className="add-task-form" onSubmit={addTask}>
           <label className="sr-only" htmlFor="new-task">Nieuwe taak</label>
           <input id="new-task" value={newTask} onChange={(event) => setNewTask(event.target.value)} placeholder="Welke taak moet erbij?" />
           <button className="primary-button icon-button" type="submit" aria-label="Taak toevoegen"><Icon name="plus" /></button>
         </form>
-        <TaskList tasks={tasks} onToggle={toggleTask} />
+        {tasks.length > 0
+          ? <TaskList tasks={tasks} onToggle={toggleTask} onRemove={removeTask} />
+          : <div className="empty-state"><strong>Het bord is leeg.</strong><p>Voeg een nieuwe taak toe wanneer er iets gedaan moet worden.</p></div>}
       </section>
       <section className="content-section">
         <div className="section-heading"><div><p className="eyebrow">VOORRAADSIGNAAL</p><h2>Bijna op</h2></div></div>
@@ -266,7 +295,7 @@ function StockPage() {
   );
 }
 
-export default function App() {
+function KitchenApp({ onLock }: { onLock: () => void }) {
   const [activeSection, setActiveSection] = useState<AppSection>("today");
 
   function renderPage() {
@@ -288,6 +317,7 @@ export default function App() {
           <span><strong>Buurtboerderij</strong><small>Keukenassistent</small></span>
         </div>
         <span className="topbar-label">Samen maken we de keuken overzichtelijk</span>
+        <button className="lock-button" type="button" onClick={onLock}><Icon name="lock" size={17} /> Vergrendel</button>
       </header>
       <aside className="desktop-navigation" aria-label="Hoofdnavigatie">
         {navigation.map((section) => <SectionButton key={section.id} section={section} active={activeSection === section.id} onSelect={() => setActiveSection(section.id)} />)}
@@ -303,4 +333,24 @@ export default function App() {
       </nav>
     </div>
   );
+}
+
+
+export default function App() {
+  const [unlocked, setUnlocked] = useState(false);
+
+  async function lockApp() {
+    try {
+      await fetch("/api/access/logout", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+    } finally {
+      setUnlocked(false);
+    }
+  }
+
+  return unlocked
+    ? <KitchenApp onLock={() => void lockApp()} />
+    : <AccessGate onUnlock={() => setUnlocked(true)} />;
 }

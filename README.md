@@ -1,14 +1,15 @@
 # Buurtboerderij – Keukenassistent
 
-Een mobile-first keukenapp voor de Buurtboerderij. De app wordt ontworpen voor dagelijks gebruik op telefoons, tablets en computers.
+Een mobile-first keukenapp voor de Buurtboerderij. De app is ontworpen voor telefoons, tablets en computers.
 
 ## Eerste basis
 
 - React + TypeScript + Vite.
 - PWA-manifest en service-worker via `vite-plugin-pwa`.
 - Mobiele hoofdnavigatie: Vandaag, Keukenbord, MEP, Recepten en Voorraad.
-- Eerste voorbeeldschermen voor taken, mise-en-place, recepten en opslaglocaties.
-- De bestaande foto van het broodje oude kaas staat onder `public/images/recipes/lunch/`.
+- Eerste voorbeelden van de keuken, koelwerkbank, MEP, recepten en opslaglocaties.
+- De welkomstillustratie staat in `public/images/welkom.webp`.
+- Een gedeelde viercijferige toegangscode wordt server-side gecontroleerd.
 
 ## Vereisten
 
@@ -17,39 +18,68 @@ Een mobile-first keukenapp voor de Buurtboerderij. De app wordt ontworpen voor d
 
 ## Lokaal starten
 
-```bash
+Maak eerst een lokale omgevingsconfiguratie:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Pas `APP_ACCESS_PIN` en `APP_SESSION_SECRET` aan in `.env`. Genereer een willekeurige sessiesleutel met:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Installeer daarna de dependencies en start de app:
+
+```powershell
 npm install
 npm run dev
 ```
 
-Productiebuild en TypeScript-controle:
+De ontwikkelserver serveert zowel de API voor de pincode als Vite. Voor een productiebuild:
 
-```bash
+```powershell
 npm run build
-npm run preview
+npm start
 ```
+
+## Toegangscode
+
+- De standaard lokale voorbeeldcode in `.env.example` is `1122`.
+- De code wordt alleen door de Node-server gelezen en staat niet in de browserbundle.
+- De server maakt een HttpOnly, SameSite-cookie voor de sessie en begrenst mislukte pogingen.
+- De code is gedeeld en is alleen een eenvoudige toegangsdrempel; geen individuele gebruikerslogin of sterke beveiliging voor vertrouwelijke gegevens.
+- Stel de code en sessiesleutel ook in als server-side environment variables bij de hostingprovider. Commit nooit het echte `.env`-bestand.
+
+## Omgevingsvariabelen en database
+
+- `APP_ACCESS_PIN` en `APP_SESSION_SECRET` zijn servergeheimen.
+- `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` zijn bedoeld voor de latere browserverbinding; publishable keys zijn niet geheim en moeten met RLS worden afgeschermd.
+- Een eventuele `SUPABASE_SECRET_KEY` blijft uitsluitend server-side en mag nooit een `VITE_`-prefix krijgen.
+- Er is nog geen Supabase-database aangesloten.
+
+## Bewaarafspraken en voedselveiligheid
+
+Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-retention.md).
+
+- MEP-lijstjes: maximaal 7 dagen.
+- Keukenbord: per bullet wissen of het hele bord wissen na bevestiging.
+- HACCP: 24 maanden als voorlopige standaard, met langere bewaartermijnen waar nodig. Geen automatische verwijdering totdat de termijn per registratietype is vastgesteld.
+- HACCP-correcties worden als extra gebeurtenis vastgelegd; bestaande registraties worden niet stil overschreven.
+- De gedeelde pincode identificeert geen medewerker. HACCP-controles moeten daarom ook naam of initialen vastleggen.
 
 ## Belangrijk: proefopzet
 
-De gegevens in `src/data/demoData.ts` zijn voorbeeldgegevens op basis van de eerste inventarisatie. Interacties zoals taken afvinken en toevoegen werken alleen tijdelijk in het geopende scherm. Wisselen van scherm of vernieuwen zet deze demo-acties terug. Er is nog geen database, login, gedeelde realtime opslag of definitieve voedselveiligheidslogica aangesloten.
-
-Vertrouw deze proefgegevens dus niet als actuele voorraad-, allergenen- of bewaarregistratie.
-
-## Voorgestelde vervolgstappen
-
-1. Mobiele schermen met de keuken testen.
-2. De complete opslaginventaris en recepten verzamelen.
-3. Datamodel en gebruikersrollen ontwerpen.
-4. Supabase toevoegen met expliciete toegangsregels (RLS).
-5. Realtime gedeelde taken, voorraad en MEP implementeren.
-6. Recepten, allergenen, bewaarinformatie en productieplanning gecontroleerd uitwerken.
+Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. Er is nog geen gedeelde database, realtime opslag, echte MEP-expiratie of HACCP-registratie aangesloten. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
 
 ## Structuur
 
 - `src/components/`: gedeelde interfacecomponenten.
 - `src/data/`: tijdelijke voorbeeldgegevens.
-- `src/features/`: ruimte voor afzonderlijke keukenmodules.
-- `public/images/recipes/`: recept- en gerechtfoto's.
+- `server/`: server-side API voor de toegangscode en productiehosting.
+- `docs/`: functionele en bewaartermijnafspraken.
+- `public/images/`: welkomst- en receptafbeeldingen.
 - `public/icons/`: PWA-iconen.
 - `supabase/migrations/`: toekomstige databasewijzigingen.
 - `tests/`: toekomstige geautomatiseerde tests.
