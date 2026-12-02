@@ -261,3 +261,106 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8aab79; outline-
   .access-instruction { margin: 8px 0 12px; }
   .pin-dots { margin-bottom: 12px; }
 }
+
+
+/* Shared whiteboard */
+.board-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.board-type-select {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1px solid #dfe4da;
+  border-radius: 13px;
+  color: var(--green-900);
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 650;
+}
+.board-add-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid #dfe4da;
+  border-radius: 13px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 14px;
+}
+.board-add-form input::placeholder { color: #909b90; }
+.board-add-form input:disabled, .board-type-select:disabled { opacity: .6; }
+.board-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 22px;
+}
+.board-summary span {
+  min-height: 32px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: #59665b;
+  background: #edf1e9;
+  font-size: 11px;
+  font-weight: 700;
+}
+.board-summary span + span {
+  color: #805c1e;
+  background: var(--amber-bg);
+}
+.board-group { margin-top: 24px; }
+.board-group .section-heading { align-items: center; }
+.board-empty { min-height: 118px; }
+.board-error {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid #ead8c9;
+  border-radius: 13px;
+  color: #79513d;
+  background: #fff8f1;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.board-error svg { flex: 0 0 auto; }
+.board-error span { min-width: 0; flex: 1; }
+.board-error button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #e6d9cd;
+  border-radius: 9px;
+  color: #704b37;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 750;
+}
+.board-bottom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 8px;
+}
+.board-bottom-actions span {
+  color: #849084;
+  font-size: 10px;
+}
+.task-delete:disabled, .clear-board-button:disabled,
+.confirm-clear-button:disabled, .cancel-clear-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+@media (min-width: 520px) {
+  .board-add-form { grid-template-columns: 180px minmax(0, 1fr) 52px; }
+  .board-type-select { grid-column: auto; }
+}

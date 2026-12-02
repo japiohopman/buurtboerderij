@@ -61,6 +61,7 @@ npm start
 - Het aparte Supabase-project voor Buurtboerderij is actief in `eu-west-1` (Ierland).
 - De databasefundering is vastgelegd in vier Supabase-migraties.
 - De Node-API haalt ruimtes, apparaten en opslaglocaties op uit Supabase via een PIN-beveiligde serverroute.
+- Het keukenbord is gedeeld: taken en bijna-op-meldingen worden opgeslagen in Supabase en andere telefoons halen wijzigingen iedere 10 seconden op.
 - Gebruik nooit een database van een ander project voor deze keukenapp.
 
 ## Bewaarafspraken en voedselveiligheid
@@ -75,7 +76,7 @@ Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-ret
 
 ## Belangrijk: proefopzet
 
-Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. De opslaginventaris is gekoppeld aan Supabase. Het whiteboard, MEP, recepten, voorraadpartijen en HACCP-invoerschermen gebruiken nog geen live opslag. MEP-expiratie is wel op databaseniveau ingepland. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
+Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. De opslaginventaris is gekoppeld aan Supabase. MEP, recepten, voorraadpartijen en HACCP-invoerschermen gebruiken nog geen live opslag. MEP-expiratie is wel op databaseniveau ingepland. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
 
 ## Structuur
 

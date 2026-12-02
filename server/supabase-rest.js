@@ -6,55 +6,102 @@ export function isSupabaseConfigured() {
   return Boolean(supabaseUrl && supabaseSecretKey);
 }
 
-async function readTable(table, select, order) {
-  const endpoint = new URL(`/rest/v1/${table}`, `${supabaseUrl}/`);
-  endpoint.searchParams.set("select", select);
-  endpoint.searchParams.set("is_active", "eq.true");
-  endpoint.searchParams.set("order", order);
+async function requestTable(table, { method = "GET", query = {}, body, prefer } = {}) {
+  const endpoint = new URL("/rest/v1/" + table, supabaseUrl + "/");
+  for (const [key, value] of Object.entries(query)) {
+    endpoint.searchParams.set(key, String(value));
+  }
+
+  const headers = { apikey: supabaseSecretKey, Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (prefer) headers.Prefer = prefer;
 
   const response = await fetch(endpoint, {
-    method: "GET",
-    headers: {
-      apikey: supabaseSecretKey,
-      Accept: "application/json"
-    },
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(requestTimeoutMs)
   });
 
   if (!response.ok) {
-    throw new Error(`Supabase gaf HTTP ${response.status} terug voor ${table}.`);
+    const details = await response.text().catch(() => "");
+    throw new Error("Supabase gaf HTTP " + response.status + " terug voor " + table + ": " + details.slice(0, 400));
   }
+  if (response.status === 204) return null;
 
-  const rows = await response.json();
-  if (!Array.isArray(rows)) {
-    throw new Error(`Supabase gaf geen lijst terug voor ${table}.`);
+  const responseText = await response.text();
+  if (!responseText) return null;
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    throw new Error("Supabase gaf ongeldige JSON terug voor " + table + ".");
   }
+}
 
+async function readActiveTable(table, select, order) {
+  const rows = await requestTable(table, {
+    query: { select, is_active: "eq.true", order }
+  });
+  if (!Array.isArray(rows)) throw new Error("Supabase gaf geen lijst terug voor " + table + ".");
   return rows;
 }
 
 export async function fetchKitchenLocations() {
-  if (!isSupabaseConfigured()) {
-    throw new Error("Supabase is nog niet geconfigureerd.");
-  }
-
+  if (!isSupabaseConfigured()) throw new Error("Supabase is nog niet geconfigureerd.");
   const [areas, equipment, storageLocations] = await Promise.all([
-    readTable(
-      "kitchen_areas",
-      "id,code,name,description,parent_area_id,sort_order",
-      "sort_order.asc,code.asc"
-    ),
-    readTable(
-      "kitchen_equipment",
-      "id,area_id,code,name,equipment_type,notes,temperature_min_c,temperature_max_c,haccp_monitoring_enabled",
-      "code.asc"
-    ),
-    readTable(
-      "storage_locations",
-      "id,area_id,equipment_id,parent_location_id,code,name,description,shelf_label,sort_order",
-      "sort_order.asc,code.asc"
-    )
+    readActiveTable("kitchen_areas", "id,code,name,description,parent_area_id,sort_order", "sort_order.asc,code.asc"),
+    readActiveTable("kitchen_equipment", "id,area_id,code,name,equipment_type,notes,temperature_min_c,temperature_max_c,haccp_monitoring_enabled", "code.asc"),
+    readActiveTable("storage_locations", "id,area_id,equipment_id,parent_location_id,code,name,description,shelf_label,sort_order", "sort_order.asc,code.asc")
   ]);
-
   return { areas, equipment, storageLocations };
+}
+
+export async function fetchKitchenBoard() {
+  if (!isSupabaseConfigured()) throw new Error("Supabase is nog niet geconfigureerd.");
+  const items = await requestTable("kitchen_board_items", {
+    query: {
+      select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at",
+      order: "created_at.desc",
+      limit: "500"
+    }
+  });
+  if (!Array.isArray(items)) throw new Error("Supabase gaf geen geldige keukenbordlijst terug.");
+  return items;
+}
+
+export async function createKitchenBoardItem({ itemType, title, description = null }) {
+  const result = await requestTable("kitchen_board_items", {
+    method: "POST",
+    query: { select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at" },
+    body: { item_type: itemType, title, description, item_status: "open" },
+    prefer: "return=representation"
+  });
+  if (!Array.isArray(result) || result.length !== 1) throw new Error("Het nieuwe keukenborditem is niet terugontvangen.");
+  return result[0];
+}
+
+export async function updateKitchenBoardItemStatus(id, itemStatus) {
+  const result = await requestTable("kitchen_board_items", {
+    method: "PATCH",
+    query: {
+      id: "eq." + id,
+      select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at"
+    },
+    body: { item_status: itemStatus, completed_at: itemStatus === "done" ? new Date().toISOString() : null },
+    prefer: "return=representation"
+  });
+  if (!Array.isArray(result) || result.length !== 1) throw new Error("De keukenbordregel kon niet worden bijgewerkt.");
+  return result[0];
+}
+
+export async function deleteKitchenBoardItem(id) {
+  await requestTable("kitchen_board_items", {
+    method: "DELETE", query: { id: "eq." + id }, prefer: "return=minimal"
+  });
+}
+
+export async function clearKitchenBoard() {
+  await requestTable("kitchen_board_items", {
+    method: "DELETE", query: { id: "not.is.null" }, prefer: "return=minimal"
+  });
 }
