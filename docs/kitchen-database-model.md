@@ -61,12 +61,12 @@ De applicatie mag allergenen niet stilzwijgend afleiden en als definitief presen
 - `kitchen_board_items` bevat afzonderlijke items van soort `task` of `low_stock`. Een bijna-op-melding kan optioneel naar een product verwijzen.
 - Een losse regel verwijderen is een afzonderlijke actie. 'Wis het hele bord' is een batchactie met expliciete bevestiging in de interface.
 - `mep_templates` bevat herbruikbare taken; `mep_runs` is een concrete lijst voor een dag of dienst; `mep_tasks` bevat de af te vinken uitvoerstappen.
-- Iedere MEP-run heeft een `expires_at`. De server of een geplande databasejob verwijdert runs na maximaal zeven dagen. De cleanup wordt pas geactiveerd wanneer de database is ingericht en getest.
+- Iedere MEP-run heeft een `expires_at` die maximaal zeven dagen na aanmaak ligt. De databasejob `buurtboerderij-expire-mep` controleert elke 15 minuten en verwijdert verlopen runs; bijbehorende taken verdwijnen via cascade.
 - Afvinken van een MEP-taak mag niet automatisch een HACCP-registratie worden. Een voedselveiligheidscontrole vereist eigen gegevens en een eigen bevestiging.
 
 ## HACCP en audittrail
 
-`haccp_records` wordt een append-only registratielog voor onder meer:
+`haccp_records` is een append-only registratielog voor onder meer:
 
 - Koelkast-, vriezer- en koelwerkbanktemperaturen.
 - Ontvangstcontroles en product-/partijcontroles.
@@ -103,8 +103,9 @@ Omdat de PIN gedeeld is, kan hij niet aantonen welke medewerker iets heeft uitge
 1. Het aparte Buurtboerderij-project in de werkorganisatie aanmaken; dit is uitgevoerd.
 2. De eerste drie migraties voor keukenbasis, weekmenu/soepideeën en MEP-opruiming toepassen en in Git vastleggen; dit is uitgevoerd.
 3. RLS en SQL-privileges controleren: anon/authenticated hebben geen schema- of tabeltoegang; de backend gebruikt de serverrol.
-4. De Node-API verbinden met Supabase via uitsluitend server-side `SUPABASE_URL` en `SUPABASE_SECRET_KEY`; dit is uitgevoerd voor de keukeninventaris en het gedeelde keukenbord.
-5. De resterende datastromen bouwen: MEP, recepten, productpartijen, gecontroleerde allergenen en HACCP-registraties.
+4. De Node-API verbinden met Supabase via uitsluitend server-side `SUPABASE_URL` en `SUPABASE_SECRET_KEY`.
+5. De resterende datastromen bouwen: keukenbord, MEP, opslaglocaties, recepten, productpartijen en gecontroleerde allergenen.
+6. HACCP-invoerschermen en bewaarschema's pas activeren nadat procedures en termijnen met de keuken zijn gevalideerd.
 
 ## Belangrijke Supabase-platformnotitie
 

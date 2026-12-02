@@ -58,8 +58,10 @@ npm start
 - `SUPABASE_URL` en `SUPABASE_SECRET_KEY` zijn uitsluitend voor de Node-server.
 - Er komen geen Supabase-sleutels of directe databaseverbindingen in de browser.
 - De server controleert de PIN-sessie en voert daarna toegestane databasebewerkingen uit.
-- Er is nog geen apart Supabase-project voor Buurtboerderij aangesloten.
-- Gebruik nooit de bestaande database van een ander project voor deze keukenapp.
+- Het aparte Supabase-project voor Buurtboerderij is actief in `eu-west-1` (Ierland).
+- De eerste databasefundering is toegepast via drie Supabase-migraties.
+- De app gebruikt de database nog niet vanuit de Node-API; dat is de volgende integratiestap.
+- Gebruik nooit een database van een ander project voor deze keukenapp.
 
 ## Bewaarafspraken en voedselveiligheid
 
@@ -73,7 +75,7 @@ Zie [docs/food-safety-records-and-retention.md](docs/food-safety-records-and-ret
 
 ## Belangrijk: proefopzet
 
-Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. Er is nog geen gedeelde database, realtime opslag, echte MEP-expiratie of HACCP-registratie aangesloten. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
+Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. De Supabase-database en tabellen bestaan, maar de app heeft nog geen live datastromen, realtime opslag of HACCP-invoerschermen. MEP-expiratie is wel op databaseniveau ingepland; de app gebruikt deze opslag nog niet. Gebruik de proefgegevens niet voor actuele voorraad-, allergenen- of voedselveiligheidsbeslissingen.
 
 ## Structuur
 
@@ -83,5 +85,6 @@ Voorbeeldtaken en voorraadgegevens zijn geen live keukenregistratie. Er is nog g
 - `docs/`: functionele en bewaartermijnafspraken.
 - `public/images/`: welkomst- en receptafbeeldingen.
 - `public/icons/`: PWA-iconen.
-- `supabase/migrations/`: toekomstige databasewijzigingen.
+- `supabase/migrations/`: toegepaste databasewijzigingen in versiebeheer.
+- `src/lib/supabase/database.types.ts`: automatisch gegenereerde TypeScript-types voor het actuele schema.
 - `tests/`: toekomstige geautomatiseerde tests.

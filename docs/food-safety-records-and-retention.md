@@ -30,9 +30,9 @@ De app mag geen kritische grenswaarden of bewaartermijnen verzinnen. Deze worden
 
 ## 3. Bewaar- en wijzigingsgedrag
 
-- MEP-gegevens zijn tijdelijk en mogen na maximaal zeven dagen automatisch worden verwijderd.
+- MEP-runs verlopen uiterlijk zeven dagen na aanmaak; een actieve databasejob controleert iedere 15 minuten op verlopen runs en verwijdert bijbehorende taken.
 - Keukenborditems kunnen afzonderlijk worden verwijderd. De actie 'Wis het hele bord' vereist een expliciete tweede bevestiging.
-- HACCP-registraties zijn auditgegevens. Een fout wordt gecorrigeerd met een aanvullende registratie met reden, tijdstip en verantwoordelijke; de oorspronkelijke registratie blijft terugvindbaar.
+- HACCP-registraties in `haccp_records` zijn auditgegevens. Een fout wordt gecorrigeerd met een aanvullende registratie met reden, tijdstip en verantwoordelijke; de oorspronkelijke registratie blijft terugvindbaar.
 - De standaardwaarde van 24 maanden is een interne startinstelling. Een registratietype kan een langere termijn krijgen. Er vindt geen automatische verwijdering van HACCP-gegevens plaats totdat de definitieve bewaartermijnen per registratietype zijn vastgesteld.
 
 ## 4. Toegangscode en verantwoordelijkheid
