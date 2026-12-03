@@ -74,7 +74,7 @@ export function createSupabaseRest(configuration = {}) {
     if (!isSupabaseConfigured()) throw new Error("Supabase is nog niet geconfigureerd.");
     const items = await requestTable("kitchen_board_items", {
       query: {
-        select: "BOARD_ITEM_SELECT_FIELDS",
+        select: BOARD_ITEM_SELECT_FIELDS,
         order: "created_at.desc",
         limit: "500"
       }
@@ -86,7 +86,7 @@ export function createSupabaseRest(configuration = {}) {
   async function createKitchenBoardItem({ itemType, title, description = null }) {
     const result = await requestTable("kitchen_board_items", {
       method: "POST",
-      query: { select: "BOARD_ITEM_SELECT_FIELDS" },
+      query: { select: BOARD_ITEM_SELECT_FIELDS },
       body: { item_type: itemType, title, description, item_status: "open" },
       prefer: "return=representation"
     });
@@ -99,7 +99,7 @@ export function createSupabaseRest(configuration = {}) {
       method: "PATCH",
       query: {
         id: "eq." + id,
-        select: "BOARD_ITEM_SELECT_FIELDS"
+        select: BOARD_ITEM_SELECT_FIELDS
       },
       body: { item_status: itemStatus, completed_at: itemStatus === "done" ? new Date().toISOString() : null },
       prefer: "return=representation"
