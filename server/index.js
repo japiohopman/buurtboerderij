@@ -4,7 +4,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
-import { fetchKitchenLocations, isSupabaseConfigured } from "./supabase-rest.js";
+import {
+  clearKitchenBoard,
+  createKitchenBoardItem,
+  deleteKitchenBoardItem,
+  fetchKitchenBoard,
+  fetchKitchenLocations,
+  isSupabaseConfigured,
+  updateKitchenBoardItemStatus
+} from "./supabase-rest.js";
 
 const isDevelopment = process.argv[2] === "dev";
 const app = express();
@@ -171,6 +179,132 @@ app.get("/api/kitchen/locations", async (request, response) => {
         ? "De database reageert te langzaam. Probeer het opnieuw."
         : "De keukeninventaris kon niet worden geladen. Controleer de databaseverbinding."
     });
+  }
+});
+
+
+function requireKitchenSession(request, response) {
+  if (hasValidSession(request)) return true;
+  response.status(401).json({ error: "Voer eerst de toegangscode in." });
+  return false;
+}
+
+function sendKitchenDatabaseError(response, error, action) {
+  const isTimeout = error?.name === "AbortError" || error?.name === "TimeoutError";
+  console.error("Keukenbord " + action + " mislukt:", error?.message || "Onbekende fout");
+  response.status(isTimeout ? 504 : 502).json({
+    error: isTimeout
+      ? "De database reageert te langzaam. Probeer het opnieuw."
+      : "Het keukenbord kon niet worden bijgewerkt. Controleer de databaseverbinding."
+  });
+}
+
+function isValidBoardItemId(value) {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+app.get("/api/kitchen/board", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (!requireKitchenSession(request, response)) return;
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({ error: "De databaseverbinding is nog niet ingesteld." });
+  }
+
+  try {
+    const items = await fetchKitchenBoard();
+    return response.json({ items });
+  } catch (error) {
+    return sendKitchenDatabaseError(response, error, "laden");
+  }
+});
+
+app.post("/api/kitchen/board", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (!requireKitchenSession(request, response)) return;
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({ error: "De databaseverbinding is nog niet ingesteld." });
+  }
+
+  const itemType = request.body?.item_type;
+  const title = typeof request.body?.title === "string" ? request.body.title.trim() : "";
+  const description = typeof request.body?.description === "string"
+    ? request.body.description.trim()
+    : null;
+
+  if (!["task", "low_stock"].includes(itemType)) {
+    return response.status(400).json({ error: "Kies een taak of een product dat bijna op is." });
+  }
+  if (!title || title.length > 160) {
+    return response.status(400).json({ error: "Vul een omschrijving in van maximaal 160 tekens." });
+  }
+  if (description && description.length > 600) {
+    return response.status(400).json({ error: "De extra toelichting mag maximaal 600 tekens bevatten." });
+  }
+
+  try {
+    const item = await createKitchenBoardItem({ itemType, title, description });
+    return response.status(201).json({ item });
+  } catch (error) {
+    return sendKitchenDatabaseError(response, error, "toevoegen");
+  }
+});
+
+app.patch("/api/kitchen/board/:id", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (!requireKitchenSession(request, response)) return;
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({ error: "De databaseverbinding is nog niet ingesteld." });
+  }
+  if (!isValidBoardItemId(request.params.id)) {
+    return response.status(400).json({ error: "Ongeldige keukenbordregel." });
+  }
+
+  const itemStatus = request.body?.item_status;
+  if (!["open", "in_progress", "done"].includes(itemStatus)) {
+    return response.status(400).json({ error: "Ongeldige taakstatus." });
+  }
+
+  try {
+    const item = await updateKitchenBoardItemStatus(request.params.id, itemStatus);
+    return response.json({ item });
+  } catch (error) {
+    return sendKitchenDatabaseError(response, error, "bijwerken");
+  }
+});
+
+app.delete("/api/kitchen/board/:id", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (!requireKitchenSession(request, response)) return;
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({ error: "De databaseverbinding is nog niet ingesteld." });
+  }
+  if (!isValidBoardItemId(request.params.id)) {
+    return response.status(400).json({ error: "Ongeldige keukenbordregel." });
+  }
+
+  try {
+    await deleteKitchenBoardItem(request.params.id);
+    return response.status(204).end();
+  } catch (error) {
+    return sendKitchenDatabaseError(response, error, "verwijderen");
+  }
+});
+
+app.delete("/api/kitchen/board", async (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (!requireKitchenSession(request, response)) return;
+  if (!isSupabaseConfigured()) {
+    return response.status(503).json({ error: "De databaseverbinding is nog niet ingesteld." });
+  }
+  if (request.body?.confirm !== true) {
+    return response.status(400).json({ error: "Bevestig eerst dat het hele keukenbord gewist mag worden." });
+  }
+
+  try {
+    await clearKitchenBoard();
+    return response.status(204).end();
+  } catch (error) {
+    return sendKitchenDatabaseError(response, error, "wissen");
   }
 });
 

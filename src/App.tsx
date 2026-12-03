@@ -144,60 +144,353 @@ function TodayPage({ onNavigate }: { onNavigate: (section: AppSection) => void }
   );
 }
 
+type KitchenBoardRecord = Pick<Tables<"kitchen_board_items">,
+  "id" | "item_type" | "title" | "description" | "item_status" | "created_at" | "completed_at"
+>;
+
+function KitchenBoardList({
+  items,
+  busyItemId,
+  onToggle,
+  onRemove
+}: {
+  items: KitchenBoardRecord[];
+  busyItemId: string | null;
+  onToggle: (item: KitchenBoardRecord) => void;
+  onRemove: (id: string) => void;
+}) {
+  if (items.length === 0) {
+    return (
+      <div className="empty-state board-empty">
+        <strong>Nog niets op dit lijstje.</strong>
+        <p>Nieuwe punten verschijnen hier zodra iemand ze toevoegt.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="task-list">
+      {items.map((item) => {
+        const completed = item.item_status === "done";
+        const busy = busyItemId === item.id;
+        return (
+          <div className="task-row-shell" key={item.id}>
+            <label className={`task-row ${completed ? "task-completed" : ""}`}>
+              <input
+                type="checkbox"
+                checked={completed}
+                disabled={busy || busyItemId !== null}
+                onChange={() => onToggle(item)}
+                aria-label={completed ? "Markeer als open" : "Markeer als afgerond"}
+              />
+              <span className="custom-check"><Icon name="check" size={15} /></span>
+              <span className="task-copy">
+                <strong>{item.title}</strong>
+                <small>
+                  {item.item_type === "low_stock" ? "Bijna op" : "Keukentaak"}
+                  {item.description ? ` · ${item.description}` : ""}
+                </small>
+              </span>
+            </label>
+            <button
+              className="task-delete"
+              type="button"
+              disabled={busy || busyItemId !== null}
+              onClick={() => onRemove(item.id)}
+              aria-label={`Verwijder: ${item.title}`}
+            >
+              Verwijder
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BoardPage() {
-  const [tasks, setTasks] = useState(demoTasks);
+  const [items, setItems] = useState<KitchenBoardRecord[]>([]);
   const [newTask, setNewTask] = useState("");
+  const [itemType, setItemType] = useState<"task" | "low_stock">("task");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
-  function toggleTask(id: string) {
-    setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
-  }
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
 
-  function removeTask(id: string) {
-    setTasks((current) => current.filter((task) => task.id !== id));
-  }
+    fetch("/api/kitchen/board", {
+      credentials: "same-origin",
+      cache: "no-store"
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(typeof payload.error === "string" ? payload.error : "Het keukenbord kon niet worden geladen.");
+        }
+        return payload as { items: KitchenBoardRecord[] };
+      })
+      .then((payload) => {
+        if (active) setItems(payload.items);
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : "Het keukenbord kon niet worden geladen.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  function addTask(event: FormEvent<HTMLFormElement>) {
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    let requestInFlight = false;
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState !== "visible" || loading || saving || busyItemId !== null || requestInFlight) return;
+      requestInFlight = true;
+
+      fetch("/api/kitchen/board", {
+        credentials: "same-origin",
+        cache: "no-store"
+      })
+        .then(async (response) => {
+          if (!response.ok) return null;
+          const payload = await response.json() as { items: KitchenBoardRecord[] };
+          return payload.items;
+        })
+        .then((latestItems) => {
+          if (latestItems) setItems(latestItems);
+        })
+        .catch(() => {
+          // Keep the last successfully loaded board visible during a brief network interruption.
+        })
+        .finally(() => {
+          requestInFlight = false;
+        });
+    }, 10_000);
+
+    return () => window.clearInterval(intervalId);
+  }, [loading, saving, busyItemId]);
+
+  const openTaskCount = items.filter((item) => item.item_type === "task" && item.item_status !== "done").length;
+  const lowStockCount = items.filter((item) => item.item_type === "low_stock" && item.item_status !== "done").length;
+  const taskItems = items.filter((item) => item.item_type === "task");
+  const lowStockItems = items.filter((item) => item.item_type === "low_stock");
+
+  async function addItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = newTask.trim();
-    if (!title) return;
-    setTasks((current) => [{ id: `local-${Date.now()}`, title, area: "Toegevoegd in deze proefopzet", completed: false }, ...current]);
-    setNewTask("");
+    if (!title || saving) return;
+
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/kitchen/board", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_type: itemType, title })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(typeof payload.error === "string" ? payload.error : "Het punt kon niet worden toegevoegd.");
+      }
+      setItems((current) => [payload.item as KitchenBoardRecord, ...current]);
+      setNewTask("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Het punt kon niet worden toegevoegd.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleItem(item: KitchenBoardRecord) {
+    if (busyItemId !== null || saving) return;
+    const nextStatus = item.item_status === "done" ? "open" : "done";
+    setBusyItemId(item.id);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/kitchen/board/${item.id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_status: nextStatus })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(typeof payload.error === "string" ? payload.error : "De status kon niet worden bijgewerkt.");
+      }
+      setItems((current) => current.map((entry) => entry.id === item.id ? payload.item as KitchenBoardRecord : entry));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "De status kon niet worden bijgewerkt.");
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function removeItem(id: string) {
+    if (busyItemId !== null || saving) return;
+    setBusyItemId(id);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/kitchen/board/${id}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(typeof payload.error === "string" ? payload.error : "Het punt kon niet worden verwijderd.");
+      }
+      setItems((current) => current.filter((item) => item.id !== id));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Het punt kon niet worden verwijderd.");
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function clearBoard() {
+    if (saving || busyItemId !== null) return;
+    setSaving(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/kitchen/board", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true })
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(typeof payload.error === "string" ? payload.error : "Het keukenbord kon niet worden gewist.");
+      }
+      setItems([]);
+      setConfirmClear(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Het keukenbord kon niet worden gewist.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <>
       <section className="content-section">
         <div className="section-heading">
-          <div><p className="eyebrow">SAMENWERKEN</p><h2>Te doen</h2></div>
-          <button className="clear-board-button" type="button" disabled={tasks.length === 0} onClick={() => setConfirmClear(true)}>Wis hele bord</button>
+          <div>
+            <p className="eyebrow">SAMENWERKEN · GEDEELD</p>
+            <h2>Keukenbord</h2>
+          </div>
+          <StatusTag tone={error ? "amber" : "green"}>{error ? "Controleer verbinding" : "Gedeeld bord"}</StatusTag>
         </div>
-        {confirmClear && (
-          <div className="clear-confirmation" role="alert">
-            <strong>Weet je zeker dat het hele bord leeg mag?</strong>
-            <p>Alle voorbeeldtaken worden uit dit scherm verwijderd.</p>
-            <div>
-              <button className="confirm-clear-button" type="button" onClick={() => { setTasks([]); setConfirmClear(false); }}>Ja, wis het bord</button>
-              <button className="cancel-clear-button" type="button" onClick={() => setConfirmClear(false)}>Annuleren</button>
-            </div>
+
+        <form className="board-add-form" onSubmit={addItem}>
+          <label className="sr-only" htmlFor="board-item-type">Soort punt</label>
+          <select
+            id="board-item-type"
+            className="board-type-select"
+            value={itemType}
+            disabled={saving || loading}
+            onChange={(event) => setItemType(event.target.value as "task" | "low_stock")}
+          >
+            <option value="task">Nieuwe taak</option>
+            <option value="low_stock">Product bijna op</option>
+          </select>
+          <label className="sr-only" htmlFor="new-board-item">Omschrijving</label>
+          <input
+            id="new-board-item"
+            value={newTask}
+            maxLength={160}
+            disabled={saving || loading || Boolean(error)}
+            onChange={(event) => setNewTask(event.target.value)}
+            placeholder={itemType === "low_stock" ? "Bijv. melk is bijna op" : "Wat moet er gebeuren?"}
+          />
+          <button
+            className="primary-button icon-button"
+            type="submit"
+            aria-label="Punt toevoegen"
+            disabled={saving || loading || Boolean(error) || !newTask.trim()}
+          >
+            <Icon name="plus" />
+          </button>
+        </form>
+
+        {error && (
+          <div className="board-error" role="alert">
+            <Icon name="info" size={18} />
+            <span>{error}</span>
+            <button type="button" onClick={() => setReloadKey((value) => value + 1)}>Opnieuw laden</button>
           </div>
         )}
-        <form className="add-task-form" onSubmit={addTask}>
-          <label className="sr-only" htmlFor="new-task">Nieuwe taak</label>
-          <input id="new-task" value={newTask} onChange={(event) => setNewTask(event.target.value)} placeholder="Welke taak moet erbij?" />
-          <button className="primary-button icon-button" type="submit" aria-label="Taak toevoegen"><Icon name="plus" /></button>
-        </form>
-        {tasks.length > 0
-          ? <TaskList tasks={tasks} onToggle={toggleTask} onRemove={removeTask} />
-          : <div className="empty-state"><strong>Het bord is leeg.</strong><p>Voeg een nieuwe taak toe wanneer er iets gedaan moet worden.</p></div>}
-      </section>
-      <section className="content-section">
-        <div className="section-heading"><div><p className="eyebrow">VOORRAADSIGNAAL</p><h2>Bijna op</h2></div></div>
-        <div className="empty-state">
-          <span className="empty-icon"><Icon name="package" size={25} /></span>
-          <strong>Hier komen producten die bijna op zijn.</strong>
-          <p>Bijvoorbeeld melk, eieren, uien of bloem. In deze proefopzet worden meldingen nog niet gedeeld of bewaard.</p>
-        </div>
+
+        {loading && (
+          <div className="empty-state" role="status">
+            <strong>Het keukenbord laden…</strong>
+            <p>We halen de gedeelde punten op.</p>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <>
+            <div className="board-summary">
+              <span>{openTaskCount} open taken</span>
+              <span>{lowStockCount} producten bijna op</span>
+            </div>
+
+            {confirmClear && (
+              <div className="clear-confirmation" role="alert">
+                <strong>Het hele gedeelde bord wissen?</strong>
+                <p>Alle taken en voorraadmeldingen verdwijnen ook bij de andere telefoons. Dit kan niet ongedaan worden gemaakt.</p>
+                <div>
+                  <button className="confirm-clear-button" type="button" disabled={saving} onClick={() => void clearBoard()}>
+                    {saving ? "Wissen…" : "Ja, wis het hele bord"}
+                  </button>
+                  <button className="cancel-clear-button" type="button" disabled={saving} onClick={() => setConfirmClear(false)}>Annuleren</button>
+                </div>
+              </div>
+            )}
+
+            <section className="content-section board-group">
+              <div className="section-heading">
+                <div><p className="eyebrow">WERKLIJST</p><h2>Te doen</h2></div>
+                <StatusTag>{openTaskCount} open</StatusTag>
+              </div>
+              <KitchenBoardList items={taskItems} busyItemId={saving ? "all" : busyItemId} onToggle={toggleItem} onRemove={removeItem} />
+            </section>
+
+            <section className="content-section board-group">
+              <div className="section-heading">
+                <div><p className="eyebrow">VOORRAADSIGNAAL</p><h2>Bijna op</h2></div>
+                <StatusTag tone={lowStockCount > 0 ? "amber" : "neutral"}>{lowStockCount} open</StatusTag>
+              </div>
+              <KitchenBoardList items={lowStockItems} busyItemId={saving ? "all" : busyItemId} onToggle={toggleItem} onRemove={removeItem} />
+            </section>
+
+            <div className="board-bottom-actions">
+              <button
+                className="clear-board-button"
+                type="button"
+                disabled={items.length === 0 || saving || busyItemId !== null}
+                onClick={() => setConfirmClear((current) => !current)}
+              >
+                Wis hele bord
+              </button>
+              <span>Wijzigingen worden automatisch opgehaald op andere telefoons.</span>
+            </div>
+          </>
+        )}
       </section>
     </>
   );
@@ -480,7 +773,7 @@ function KitchenApp({ onLock }: { onLock: () => void }) {
       </aside>
       <main className="app-main">
         <PageIntro section={activeSection} />
-        {activeSection !== "stock" && <DemoNotice />}
+        {activeSection !== "stock" && activeSection !== "board" && <DemoNotice />}
         {renderPage()}
         <footer className="app-footer">Buurtboerderij · Keukenassistent <span>eerste proefopzet</span></footer>
       </main>
