@@ -1,14 +1,26 @@
 const requestTimeoutMs = 10_000;
+const BOARD_ITEM_SELECT_FIELDS = "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at";
 
 export function createSupabaseRest(configuration = {}) {
-  const supabaseUrl = String(configuration.SUPABASE_URL || "").trim().replace(/\/+$/, "");
-  const supabaseSecretKey = String(configuration.SUPABASE_SECRET_KEY || "").trim();
+  function readCredentials() {
+    return {
+      supabaseUrl: String(configuration.SUPABASE_URL || "").trim().replace(/\/+$/, ""),
+      supabaseSecretKey: String(configuration.SUPABASE_SECRET_KEY || "").trim()
+    };
+  }
 
   function isSupabaseConfigured() {
+    const { supabaseUrl, supabaseSecretKey } = readCredentials();
     return Boolean(supabaseUrl && supabaseSecretKey);
   }
 
   async function requestTable(table, { method = "GET", query = {}, body, prefer } = {}) {
+    // Resolve credentials at the time of each request so binding rotations are
+    // picked up even when Cloudflare keeps the current isolate warm.
+    const { supabaseUrl, supabaseSecretKey } = readCredentials();
+    if (!supabaseUrl || !supabaseSecretKey) {
+      throw new Error("Supabase is nog niet geconfigureerd.");
+    }
     const endpoint = new URL("/rest/v1/" + table, supabaseUrl + "/");
     for (const [key, value] of Object.entries(query)) {
       endpoint.searchParams.set(key, String(value));
@@ -62,7 +74,7 @@ export function createSupabaseRest(configuration = {}) {
     if (!isSupabaseConfigured()) throw new Error("Supabase is nog niet geconfigureerd.");
     const items = await requestTable("kitchen_board_items", {
       query: {
-        select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at",
+        select: "BOARD_ITEM_SELECT_FIELDS",
         order: "created_at.desc",
         limit: "500"
       }
@@ -74,7 +86,7 @@ export function createSupabaseRest(configuration = {}) {
   async function createKitchenBoardItem({ itemType, title, description = null }) {
     const result = await requestTable("kitchen_board_items", {
       method: "POST",
-      query: { select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at" },
+      query: { select: "BOARD_ITEM_SELECT_FIELDS" },
       body: { item_type: itemType, title, description, item_status: "open" },
       prefer: "return=representation"
     });
@@ -87,7 +99,7 @@ export function createSupabaseRest(configuration = {}) {
       method: "PATCH",
       query: {
         id: "eq." + id,
-        select: "id,item_type,title,description,product_id,item_status,created_by_label,created_at,updated_at,completed_at"
+        select: "BOARD_ITEM_SELECT_FIELDS"
       },
       body: { item_status: itemStatus, completed_at: itemStatus === "done" ? new Date().toISOString() : null },
       prefer: "return=representation"
