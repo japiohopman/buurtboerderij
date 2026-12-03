@@ -24,7 +24,7 @@ Maak eerst een lokale omgevingsconfiguratie:
 Copy-Item .env.example .env
 ```
 
-Pas `APP_ACCESS_PIN`, `APP_SESSION_SECRET` en `SUPABASE_SECRET_KEY` aan in `.env`. Haal de secret key uit Supabase → Project Settings → API Keys. Gebruik alleen de `sb_secret_...`-sleutel en commit `.env` nooit. Genereer een willekeurige sessiesleutel met:
+Pas `APP_ACCESS_PIN`, `APP_SESSION_SECRET`, `APP_PIN_LIMITER_SECRET` en `SUPABASE_SECRET_KEY` aan in `.env`. Haal de secret key uit Supabase → Project Settings → API Keys. Gebruik alleen de `sb_secret_...`-sleutel en commit `.env` nooit. Genereer twee onafhankelijke willekeurige secrets (één voor sessies en één voor de PIN-limiter) met:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
@@ -52,7 +52,7 @@ De PIN-blokkade gebruikt in Cloudflare een SQLite Durable Object. Dit bewaart de
 
 ### Eerst lokaal op Cloudflare testen
 
-Zorg dat `.env` de echte `APP_ACCESS_PIN`, `APP_SESSION_SECRET` en `SUPABASE_SECRET_KEY` bevat. Start daarna:
+Zorg dat `.env` de echte `APP_ACCESS_PIN`, `APP_SESSION_SECRET`, `APP_PIN_LIMITER_SECRET` en `SUPABASE_SECRET_KEY` bevat. De PIN-limiter-secret moet onafhankelijk zijn en stabiel blijven wanneer de sessiesleutel wordt vervangen. Start daarna:
 
 ```powershell
 npm run cf:dev
@@ -89,7 +89,7 @@ De Wrangler-versie is bewust vastgezet op `4.170.0` voor reproduceerbare lokale 
 
 ## Omgevingsvariabelen en database
 
-- `APP_ACCESS_PIN` en `APP_SESSION_SECRET` zijn servergeheimen.
+- `APP_ACCESS_PIN`, `APP_SESSION_SECRET` en `APP_PIN_LIMITER_SECRET` zijn servergeheimen. De PIN-limiter-secret blijft stabiel bij sessiesleutelrotatie.
 - `SUPABASE_URL` en `SUPABASE_SECRET_KEY` worden uitsluitend server-side gebruikt. De URL is voor het Buurtboerderij-project ingevuld; vul zelf de `sb_secret_...`-sleutel in.
 - Er komen geen Supabase-sleutels of directe databaseverbindingen in de browser.
 - De server controleert de PIN-sessie en voert daarna toegestane databasebewerkingen uit.
