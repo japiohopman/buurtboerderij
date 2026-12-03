@@ -50,6 +50,7 @@ export class PinAttemptLimiter extends DurableObject {
 
     if (pinIsValid) {
       this.ctx.storage.sql.exec("DELETE FROM pin_attempts WHERE client_key = ?", normalizedClientKey);
+      await this.scheduleNextCleanup();
       return { status: "success" };
     }
 
@@ -71,8 +72,47 @@ export class PinAttemptLimiter extends DurableObject {
       blockedUntil
     );
 
+    await this.scheduleNextCleanup();
+
     return blockedUntil > now
       ? { status: "locked", retryAfterSeconds: Math.ceil(BLOCK_DURATION_MS / 1000) }
       : { status: "invalid" };
+  }
+
+  async scheduleNextCleanup() {
+    const nextCleanupAt = this.ctx.storage.sql.exec(
+      `SELECT MIN(
+         CASE
+           WHEN blocked_until > ? THEN blocked_until
+           ELSE window_started_at + ?
+         END
+       ) AS next_cleanup_at
+       FROM pin_attempts`,
+      Date.now(),
+      ATTEMPT_WINDOW_MS
+    ).toArray()[0]?.next_cleanup_at;
+
+    if (typeof nextCleanupAt === "number") {
+      await this.ctx.storage.setAlarm(nextCleanupAt);
+    } else {
+      await this.ctx.storage.deleteAlarm();
+    }
+  }
+
+  async alarm() {
+    const now = Date.now();
+
+    // Remove expired counting windows and lockouts. A lockout is retained
+    // through its full block duration even after the original window expires.
+    this.ctx.storage.sql.exec(
+      `DELETE FROM pin_attempts
+       WHERE (blocked_until > 0 AND blocked_until <= ?)
+          OR (blocked_until = 0 AND window_started_at + ? <= ?)`,
+      now,
+      ATTEMPT_WINDOW_MS,
+      now
+    );
+
+    await this.scheduleNextCleanup();
   }
 }
