@@ -25,6 +25,9 @@
       ]
     }
   ],
+  "vars": {
+    "APP_SESSION_HOURS": "12"
+  },
   "observability": {
     "enabled": true,
     "logs": {
@@ -40,6 +43,7 @@
     "required": [
       "APP_ACCESS_PIN",
       "APP_SESSION_SECRET",
+      "APP_PIN_LIMITER_SECRET",
       "SUPABASE_URL",
       "SUPABASE_SECRET_KEY"
     ]
