@@ -164,7 +164,8 @@ export function createKitchenApp(configuration = {}, {
     }
 
     try {
-      return await durablePinLimiter.checkAttempt(ipAddress, pinIsValid);
+      // HMAC the client address so the Durable Object never stores a raw IP address.
+      return await durablePinLimiter.checkAttempt(sign(ipAddress), pinIsValid);
     } catch (error) {
       console.error("PIN rate limiter unavailable:", error?.message || "Unknown error");
       return { status: "unavailable" };

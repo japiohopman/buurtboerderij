@@ -8,10 +8,10 @@ export class PinAttemptLimiter extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
 
-    // Keep only short-lived failed-attempt state; no PIN or session data is stored.
+    // Keep only short-lived HMAC client keys and failed-attempt state; no raw IP, PIN or session data is stored.
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS pin_attempts (
-        ip_address TEXT PRIMARY KEY,
+        client_key TEXT PRIMARY KEY,
         window_started_at INTEGER NOT NULL,
         attempts INTEGER NOT NULL,
         blocked_until INTEGER NOT NULL DEFAULT 0
@@ -22,9 +22,9 @@ export class PinAttemptLimiter extends DurableObject {
     );
   }
 
-  async checkAttempt(ipAddress, pinIsValid) {
-    const clientKey = typeof ipAddress === "string" && ipAddress.trim()
-      ? ipAddress.slice(0, 128)
+  async checkAttempt(normalizedClientKey, pinIsValid) {
+    const normalizedClientKey = typeof normalizedClientKey === "string" && normalizedClientKey.trim()
+      ? normalizedClientKey.slice(0, 128)
       : "unknown";
     const now = Date.now();
 
@@ -36,8 +36,8 @@ export class PinAttemptLimiter extends DurableObject {
     );
 
     const rows = this.ctx.storage.sql.exec(
-      "SELECT window_started_at, attempts, blocked_until FROM pin_attempts WHERE ip_address = ?",
-      clientKey
+      "SELECT window_started_at, attempts, blocked_until FROM pin_attempts WHERE client_key = ?",
+      normalizedClientKey
     ).toArray();
     const current = rows[0] || null;
 
@@ -49,7 +49,7 @@ export class PinAttemptLimiter extends DurableObject {
     }
 
     if (pinIsValid) {
-      this.ctx.storage.sql.exec("DELETE FROM pin_attempts WHERE ip_address = ?", clientKey);
+      this.ctx.storage.sql.exec("DELETE FROM pin_attempts WHERE client_key = ?", normalizedClientKey);
       return { status: "success" };
     }
 
@@ -59,13 +59,13 @@ export class PinAttemptLimiter extends DurableObject {
     const blockedUntil = attempts >= MAXIMUM_ATTEMPTS ? now + BLOCK_DURATION_MS : 0;
 
     this.ctx.storage.sql.exec(
-      `INSERT INTO pin_attempts (ip_address, window_started_at, attempts, blocked_until)
+      `INSERT INTO pin_attempts (client_key, window_started_at, attempts, blocked_until)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT(ip_address) DO UPDATE SET
+       ON CONFLICT(client_key) DO UPDATE SET
          window_started_at = excluded.window_started_at,
          attempts = excluded.attempts,
          blocked_until = excluded.blocked_until`,
-      clientKey,
+      normalizedClientKey,
       windowStartedAt,
       attempts,
       blockedUntil

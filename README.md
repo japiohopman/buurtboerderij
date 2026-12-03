@@ -48,7 +48,7 @@ npm start
 
 De productievariant gebruikt Cloudflare Workers met Static Assets. De React/Vite-build wordt als statische PWA geleverd; alleen `/api/*` gaat naar de Express-API op Workers. De lokale Node/Express-start blijft beschikbaar via `npm run dev`.
 
-De PIN-blokkade gebruikt in Cloudflare een SQLite Durable Object. Dit bewaart dezelfde regel als de lokale server: vijf mislukte pogingen binnen 15 minuten blokkeren dat IP-adres 15 minuten. Er wordt geen PIN of sessie opgeslagen in het Durable Object. De Free-laag ondersteunt SQLite Durable Objects; de app gebruikt deze alleen bij PIN-controles, niet bij gewone API-polling.
+De PIN-blokkade gebruikt in Cloudflare een SQLite Durable Object. Dit bewaart dezelfde regel als de lokale server: vijf mislukte pogingen binnen 15 minuten blokkeren het betreffende publieke IP-adres 15 minuten. Medewerkers op hetzelfde wifi-netwerk delen dus die teller. Het Durable Object slaat alleen een HMAC-afgeleide clientsleutel en tijdelijke pogingteller op, geen rauw IP-adres, PIN of sessie. De Free-laag ondersteunt SQLite Durable Objects; de app gebruikt deze alleen bij PIN-controles, niet bij gewone API-polling.
 
 ### Eerst lokaal op Cloudflare testen
 
