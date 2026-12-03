@@ -37,11 +37,13 @@ export function createKitchenApp(configuration = {}, {
     throw new Error("APP_SESSION_SECRET must be at least 32 characters. Generate a random secret and set it in the server environment.");
   }
 
-  const durablePinLimiter = typeof configuration.PIN_ATTEMPT_LIMITER?.getByName === "function"
-    ? configuration.PIN_ATTEMPT_LIMITER.getByName("buurtboerderij-pin-attempts")
-    : null;
+  // Keep the Durable Object namespace at startup, but create its stub only
+  // inside the request handler. Cloudflare disallows this I/O-capable operation
+  // while the Worker module is being initialized.
+  const pinAttemptLimiterNamespace = configuration.PIN_ATTEMPT_LIMITER;
+  const hasDurablePinLimiter = typeof pinAttemptLimiterNamespace?.getByName === "function";
 
-  if (requireDurablePinLimiter && !durablePinLimiter) {
+  if (requireDurablePinLimiter && !hasDurablePinLimiter) {
     throw new Error("The PIN_ATTEMPT_LIMITER Durable Object binding is required in the Cloudflare Worker.");
   }
 
@@ -156,14 +158,18 @@ export function createKitchenApp(configuration = {}, {
   }
 
   async function checkPinAttempt(request, candidate) {
-    const ipAddress = (durablePinLimiter && request.get("cf-connecting-ip")) || request.ip || "unknown";
     const pinIsValid = pinMatches(candidate);
 
-    if (!durablePinLimiter) {
+    if (!hasDurablePinLimiter) {
+      const ipAddress = request.ip || "unknown";
       return checkInMemoryAttempt(ipAddress, pinIsValid);
     }
 
     try {
+      // Create the Durable Object stub within the request, not during Worker startup.
+      const durablePinLimiter = pinAttemptLimiterNamespace.getByName("buurtboerderij-pin-attempts");
+      const ipAddress = request.get("cf-connecting-ip") || request.ip || "unknown";
+
       // HMAC the client address so the Durable Object never stores a raw IP address.
       return await durablePinLimiter.checkAttempt(sign(ipAddress), pinIsValid);
     } catch (error) {
