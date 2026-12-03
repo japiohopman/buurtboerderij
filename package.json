@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "start": "node server/index.js",
-    "preview": "npm start"
+    "preview": "npm start",
+    "cf:dev": "npm run build && npx --yes wrangler@4.170.0 dev",
+    "cf:deploy": "npm run build && npx --yes wrangler@4.170.0 deploy --secrets-file .env"
   },
   "dependencies": {
     "react": "19.3.1",
