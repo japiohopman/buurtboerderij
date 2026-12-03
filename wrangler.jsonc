@@ -17,14 +17,6 @@
       }
     ]
   },
-  "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": [
-        "PinAttemptLimiter"
-      ]
-    }
-  ],
   "vars": {
     "APP_SESSION_HOURS": "12"
   },
@@ -47,5 +39,11 @@
       "SUPABASE_URL",
       "SUPABASE_SECRET_KEY"
     ]
+  },
+  "exports": {
+    "PinAttemptLimiter": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
   }
 }
