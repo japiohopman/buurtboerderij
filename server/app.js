@@ -156,7 +156,7 @@ export function createKitchenApp(configuration = {}, {
   }
 
   async function checkPinAttempt(request, candidate) {
-    const ipAddress = request.get("cf-connecting-ip") || request.ip || "unknown";
+    const ipAddress = (durablePinLimiter && request.get("cf-connecting-ip")) || request.ip || "unknown";
     const pinIsValid = pinMatches(candidate);
 
     if (!durablePinLimiter) {
