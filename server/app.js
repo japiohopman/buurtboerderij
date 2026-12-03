@@ -15,7 +15,13 @@ export function createKitchenApp(configuration = {}, {
   // a warm isolate after a binding-only deploy, so derived secrets and clients
   // must not be captured as immutable module/app-level values.
   const getAccessPin = () => String(configuration.APP_ACCESS_PIN || "");
-  const getSessionSecret = () => String(configuration.APP_SESSION_SECRET || "");
+  const getSessionSecret = () => {
+    const secret = String(configuration.APP_SESSION_SECRET || "");
+    if (secret.length < 32) {
+      throw new Error("APP_SESSION_SECRET must be at least 32 characters.");
+    }
+    return secret;
+  };
   const getPinLimiterSecret = () => String(configuration.APP_PIN_LIMITER_SECRET || "");
   const getSessionDurationMs = () => {
     const configuredSessionHours = Number(configuration.APP_SESSION_HOURS || 12);
