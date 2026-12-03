@@ -11,13 +11,19 @@ export function createKitchenApp(configuration = {}, {
   isDevelopment = false,
   requireDurablePinLimiter = false
 } = {}) {
-  const accessPin = String(configuration.APP_ACCESS_PIN || "");
-  const sessionSecret = String(configuration.APP_SESSION_SECRET || "");
-  const configuredSessionHours = Number(configuration.APP_SESSION_HOURS || 12);
-  const sessionHours = Number.isFinite(configuredSessionHours)
-    ? Math.min(24, Math.max(1, configuredSessionHours))
-    : 12;
-  const sessionDurationMs = sessionHours * 60 * 60 * 1000;
+  // Read configuration values when a request uses them. Cloudflare may reuse
+  // a warm isolate after a binding-only deploy, so derived secrets and clients
+  // must not be captured as immutable module/app-level values.
+  const getAccessPin = () => String(configuration.APP_ACCESS_PIN || "");
+  const getSessionSecret = () => String(configuration.APP_SESSION_SECRET || "");
+  const getPinLimiterSecret = () => String(configuration.APP_PIN_LIMITER_SECRET || "");
+  const getSessionDurationMs = () => {
+    const configuredSessionHours = Number(configuration.APP_SESSION_HOURS || 12);
+    const sessionHours = Number.isFinite(configuredSessionHours)
+      ? Math.min(24, Math.max(1, configuredSessionHours))
+      : 12;
+    return sessionHours * 60 * 60 * 1000;
+  };
   const supabase = createSupabaseRest(configuration);
   const {
     clearKitchenBoard,
@@ -29,22 +35,22 @@ export function createKitchenApp(configuration = {}, {
     updateKitchenBoardItemStatus
   } = supabase;
 
-  if (!/^\d{4}$/.test(accessPin)) {
+  if (!/^\d{4}$/.test(getAccessPin())) {
     throw new Error("APP_ACCESS_PIN must be exactly four digits. Set it in the server environment.");
   }
 
-  if (sessionSecret.length < 32) {
+  if (getSessionSecret().length < 32) {
     throw new Error("APP_SESSION_SECRET must be at least 32 characters. Generate a random secret and set it in the server environment.");
   }
 
-  // Keep the Durable Object namespace at startup, but create its stub only
-  // inside the request handler. Cloudflare disallows this I/O-capable operation
-  // while the Worker module is being initialized.
-  const pinAttemptLimiterNamespace = configuration.PIN_ATTEMPT_LIMITER;
-  const hasDurablePinLimiter = typeof pinAttemptLimiterNamespace?.getByName === "function";
-
-  if (requireDurablePinLimiter && !hasDurablePinLimiter) {
+  // Keep the Durable Object namespace and limiter key secret as live bindings.
+  // Create the Durable Object stub only inside the PIN request handler.
+  if (requireDurablePinLimiter && typeof configuration.PIN_ATTEMPT_LIMITER?.getByName !== "function") {
     throw new Error("The PIN_ATTEMPT_LIMITER Durable Object binding is required in the Cloudflare Worker.");
+  }
+
+  if (requireDurablePinLimiter && getPinLimiterSecret().length < 32) {
+    throw new Error("APP_PIN_LIMITER_SECRET must be at least 32 characters for the Cloudflare PIN limiter.");
   }
 
   // Node development keeps the same five-attempt behavior locally.
@@ -70,13 +76,17 @@ export function createKitchenApp(configuration = {}, {
     return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
   }
 
-  function sign(value) {
-    return crypto.createHmac("sha256", sessionSecret).update(value).digest("base64url");
+  function signSession(value) {
+    return crypto.createHmac("sha256", getSessionSecret()).update(value).digest("base64url");
+  }
+
+  function signPinLimiterKey(value) {
+    return crypto.createHmac("sha256", getPinLimiterSecret()).update(value).digest("base64url");
   }
 
   function createSessionToken(expiresAt) {
     const payload = `${Date.now()}.${expiresAt}`;
-    return `${Buffer.from(payload).toString("base64url")}.${sign(payload)}`;
+    return `${Buffer.from(payload).toString("base64url")}.${signSession(payload)}`;
   }
 
   function hasValidSession(request) {
@@ -88,7 +98,7 @@ export function createKitchenApp(configuration = {}, {
       if (!encodedPayload || !suppliedSignature) return false;
 
       const payload = Buffer.from(encodedPayload, "base64url").toString("utf8");
-      const expectedSignature = Buffer.from(sign(payload));
+      const expectedSignature = Buffer.from(signSession(payload));
       const actualSignature = Buffer.from(suppliedSignature);
 
       if (expectedSignature.length !== actualSignature.length) return false;
@@ -103,13 +113,14 @@ export function createKitchenApp(configuration = {}, {
         && Number.isFinite(expiresAt)
         && issuedAt <= now
         && expiresAt > now
-        && expiresAt - issuedAt <= sessionDurationMs;
+        && expiresAt - issuedAt <= getSessionDurationMs();
     } catch {
       return false;
     }
   }
 
   function setSessionCookie(response) {
+    const sessionDurationMs = getSessionDurationMs();
     const expiresAt = Date.now() + sessionDurationMs;
     response.cookie(cookieName, createSessionToken(expiresAt), {
       httpOnly: true,
@@ -122,7 +133,7 @@ export function createKitchenApp(configuration = {}, {
 
   function pinMatches(candidate) {
     if (typeof candidate !== "string" || !/^\d{4}$/.test(candidate)) return false;
-    const expected = Buffer.from(accessPin);
+    const expected = Buffer.from(getAccessPin());
     const supplied = Buffer.from(candidate);
     return expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied);
   }
@@ -130,16 +141,19 @@ export function createKitchenApp(configuration = {}, {
   function checkInMemoryAttempt(ipAddress, pinIsValid) {
     const now = Date.now();
     const current = attemptsByIp.get(ipAddress);
+
+    // Check an active lock before resetting an expired counting window.
+    // The lock can legitimately outlive the 15-minute attempt window.
+    if (current?.blockedUntil > now) {
+      return {
+        status: "locked",
+        retryAfterSeconds: Math.ceil((current.blockedUntil - now) / 1000)
+      };
+    }
+
     const attempt = !current || now - current.windowStartedAt >= attemptWindowMs
       ? { windowStartedAt: now, count: 0, blockedUntil: 0 }
       : current;
-
-    if (attempt.blockedUntil > now) {
-      return {
-        status: "locked",
-        retryAfterSeconds: Math.ceil((attempt.blockedUntil - now) / 1000)
-      };
-    }
 
     if (pinIsValid) {
       attemptsByIp.delete(ipAddress);
@@ -159,19 +173,28 @@ export function createKitchenApp(configuration = {}, {
 
   async function checkPinAttempt(request, candidate) {
     const pinIsValid = pinMatches(candidate);
+    const limiterNamespace = configuration.PIN_ATTEMPT_LIMITER;
 
-    if (!hasDurablePinLimiter) {
+    if (typeof limiterNamespace?.getByName !== "function") {
+      if (requireDurablePinLimiter) return { status: "unavailable" };
       const ipAddress = request.ip || "unknown";
       return checkInMemoryAttempt(ipAddress, pinIsValid);
     }
 
     try {
-      // Create the Durable Object stub within the request, not during Worker startup.
-      const durablePinLimiter = pinAttemptLimiterNamespace.getByName("buurtboerderij-pin-attempts");
+      const limiterSecret = getPinLimiterSecret();
+      if (limiterSecret.length < 32) {
+        console.error("PIN rate limiter unavailable: APP_PIN_LIMITER_SECRET is missing or too short.");
+        return { status: "unavailable" };
+      }
+
+      // Create the Durable Object stub and read its namespace inside the request.
+      const durablePinLimiter = limiterNamespace.getByName("buurtboerderij-pin-attempts");
       const ipAddress = request.get("cf-connecting-ip") || request.ip || "unknown";
 
-      // HMAC the client address so the Durable Object never stores a raw IP address.
-      return await durablePinLimiter.checkAttempt(sign(ipAddress), pinIsValid);
+      // Use a dedicated stable secret so rotating the session key does not reset
+      // active PIN lockouts. The Durable Object never stores the raw IP address.
+      return await durablePinLimiter.checkAttempt(signPinLimiterKey(ipAddress), pinIsValid);
     } catch (error) {
       console.error("PIN rate limiter unavailable:", error?.message || "Unknown error");
       return { status: "unavailable" };
