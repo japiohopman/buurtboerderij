@@ -62,6 +62,8 @@ Wrangler gebruikt de lokale `.env`-waarden voor de Worker. De Node-ontwikkelserv
 
 ### Eenmalig Cloudflare koppelen en deployen
 
+Open eerst in het Cloudflare-dashboard de pagina Workers & Pages. Bij de eerste keer opent Cloudflare daarmee automatisch de gratis `workers.dev`-subdomeininstelling voor het account.
+
 1. Meld Wrangler aan bij het Cloudflare-account:
 
 ```powershell
