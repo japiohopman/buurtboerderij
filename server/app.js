@@ -50,10 +50,9 @@ export function createKitchenApp(configuration = {}, {
   }
 
   // Keep the Durable Object namespace and limiter key secret as live bindings.
-  // Create the Durable Object stub only inside the PIN request handler.
-  if (requireDurablePinLimiter && typeof configuration.PIN_ATTEMPT_LIMITER?.getByName !== "function") {
-    throw new Error("The PIN_ATTEMPT_LIMITER Durable Object binding is required in the Cloudflare Worker.");
-  }
+  // The binding is checked when a PIN request arrives. During deployment Cloudflare
+  // may validate the Worker before its Durable Object namespace is fully provisioned.
+  // A missing binding still fails closed with 503 in checkPinAttempt().
 
   if (requireDurablePinLimiter && getPinLimiterSecret().length < 32) {
     throw new Error("APP_PIN_LIMITER_SECRET must be at least 32 characters for the Cloudflare PIN limiter.");
