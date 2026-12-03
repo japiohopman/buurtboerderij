@@ -22,9 +22,9 @@ export class PinAttemptLimiter extends DurableObject {
     );
   }
 
-  async checkAttempt(normalizedClientKey, pinIsValid) {
-    const normalizedClientKey = typeof normalizedClientKey === "string" && normalizedClientKey.trim()
-      ? normalizedClientKey.slice(0, 128)
+  async checkAttempt(clientKey, pinIsValid) {
+    const normalizedClientKey = typeof clientKey === "string" && clientKey.trim()
+      ? clientKey.slice(0, 128)
       : "unknown";
     const now = Date.now();
 
