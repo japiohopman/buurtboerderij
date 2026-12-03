@@ -68,7 +68,7 @@ Wrangler gebruikt de lokale `.env`-waarden voor de Worker. De Node-ontwikkelserv
 npx --yes wrangler@4.170.0 login
 ```
 
-2. Controleer dat de echte productiegegevens in je lokale `.env` staan. Het deployscript verstuurt dat bestand via Wrangler als versleutelde Worker-secrets; het bestand zelf wordt niet gecommit.
+2. Controleer dat de echte productiegegevens in je lokale `.env` staan. Het deployscript maakt eerst `.wrangler/secrets.json` met alleen de vijf vereiste geheimen. `APP_SESSION_HOURS` blijft een gewone Worker-variabele en wordt dus niet per ongeluk als secret geüpload. Het gegenereerde bestand staat in de genegeerde `.wrangler/`-map.
 3. Deploy de Worker en de gebouwde PWA:
 
 ```powershell
@@ -77,7 +77,7 @@ npm run cf:deploy
 
 Cloudflare geeft de Worker een adres onder `workers.dev`. Een eigen domeinnaam is niet nodig. De Worker en assets zijn publiek bereikbaar via internet; de PIN blijft daarom ingeschakeld.
 
-De Wrangler-versie is bewust vastgezet op `4.170.0` voor reproduceerbare lokale builds. De Cloudflare-accountconfiguratie en secrets worden niet vanuit GitHub aangemaakt; de eerste login en deploy gebeuren lokaal met Wrangler.
+De Wrangler-versie is bewust vastgezet op `4.170.0` voor reproduceerbare lokale builds. De secret-voorbereiding gebruikt de bestaande `dotenv`-dependency en toont nooit de waarden. De Cloudflare-accountconfiguratie en secrets worden niet vanuit GitHub aangemaakt; de eerste login en deploy gebeuren lokaal met Wrangler.
 
 ## Toegangscode
 
