@@ -20,7 +20,7 @@ const toolItems: {
 
 function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return "Fout";
-  return new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 3 }).format(value);
+  return new Intl.NumberFormat("nl-NL", { useGrouping: false, maximumFractionDigits: 3 }).format(value);
 }
 
 function calculate(left: number, right: number, operator: Operator): number | null {
@@ -343,7 +343,7 @@ export function ToolsOverlay({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <button type="button" className="tools-overlay-dismiss" aria-label="Tools sluiten" onClick={onClose} />
+      <button type="button" className={selectedTool ? "tools-overlay-dismiss is-hidden-desktop" : "tools-overlay-dismiss"} aria-label="Tools sluiten" onClick={onClose} />
       <section ref={elementRef}
         className={`tools-experience-panel ${selectedTool ? "is-tool" : "is-launcher"} ${isMobile ? "is-mobile" : "is-desktop"}`}
         style={isMobile || !selectedTool ? undefined : { left: position.x, top: position.y }}
