@@ -3,7 +3,7 @@ import type { PointerEvent } from "react";
 import { Icon } from "./Icon";
 import "./ToolsOverlay.css";
 
-type ToolId = "calculator" | "quantities" | "units";
+type ToolId = "calculator" | "pasta" | "rice" | "potatoes" | "units";
 type Operator = "+" | "−" | "×" | "÷";
 type Position = { x: number; y: number };
 
@@ -14,7 +14,9 @@ const toolItems: {
   symbol: string;
 }[] = [
   { id: "calculator", title: "Rekenmachine", description: "Gewoon snel iets uitrekenen.", symbol: "＋" },
-  { id: "quantities", title: "Hoeveelheden", description: "Pasta, rijst of aardappel per persoon en totaal.", symbol: "⚖" },
+  { id: "pasta", title: "Pasta", description: "Hoeveelheid per persoon en totaal.", symbol: "🍝" },
+  { id: "rice", title: "Rijst", description: "Hoeveelheid per persoon en totaal.", symbol: "🌾" },
+  { id: "potatoes", title: "Aardappelen", description: "Hoeveelheid per persoon en totaal.", symbol: "🥔" },
   { id: "units", title: "Eenheden", description: "Gram, kilo, milliliter en liter omrekenen.", symbol: "↔" }
 ];
 
@@ -198,8 +200,7 @@ function CalculatorTool() {
   );
 }
 
-function QuantityTool() {
-  const [product, setProduct] = useState("Pasta");
+function QuantityTool({ product }: { product: "Pasta" | "Rijst" | "Aardappelen" }) {
   const [people, setPeople] = useState("1");
   const [gramsPerPerson, setGramsPerPerson] = useState("");
   const peopleValue = Math.max(0, Number(people) || 0);
@@ -208,23 +209,14 @@ function QuantityTool() {
 
   return (
     <div className="tool-content">
-      <p className="tool-intro">Bereken hoeveel je nodig hebt op basis van je eigen norm per persoon.</p>
-      <label className="tool-field">
-        <span>Product</span>
-        <select value={product} onChange={event => setProduct(event.target.value)}>
-          <option>Pasta</option>
-          <option>Rijst</option>
-          <option>Aardappelen</option>
-          <option>Anders</option>
-        </select>
-      </label>
+      <p className="tool-intro">Bereken hoeveel {product.toLocaleLowerCase("nl-NL")} je nodig hebt. Vul de norm in die bij dit gerecht past.</p>
       <label className="tool-field">
         <span>Aantal personen</span>
         <input type="number" min="0" step="1" inputMode="numeric" value={people}
           onChange={event => setPeople(event.target.value)} />
       </label>
       <label className="tool-field">
-        <span>Gram per persoon</span>
+        <span>Gram {product.toLocaleLowerCase("nl-NL")} per persoon</span>
         <input type="number" min="0" step="1" inputMode="decimal" placeholder="Vul norm in"
           value={gramsPerPerson} onChange={event => setGramsPerPerson(event.target.value)} />
       </label>
@@ -233,7 +225,7 @@ function QuantityTool() {
         {gramsPerPerson.trim() === "" || people.trim() === ""
           ? <strong>Vul de norm en het aantal personen in</strong>
           : <strong>{formatNumber(total)} g <small>({formatNumber(total / 1000)} kg)</small></strong>}
-        <p>De norm is aanpasbaar. De calculator neemt geen vaste portiegrootte aan en wijzigt geen menu of bestelling.</p>
+        <p>De norm is aanpasbaar. Er wordt geen vaste portiegrootte aangenomen en deze berekening wijzigt geen menu of bestelling.</p>
       </div>
     </div>
   );
@@ -372,7 +364,9 @@ export function ToolsOverlay({ onClose }: { onClose: () => void }) {
         {selectedTool ? (
           <div className="tools-experience-body">
             {selectedTool === "calculator" && <CalculatorTool />}
-            {selectedTool === "quantities" && <QuantityTool />}
+            {selectedTool === "pasta" && <QuantityTool product="Pasta" />}
+            {selectedTool === "rice" && <QuantityTool product="Rijst" />}
+            {selectedTool === "potatoes" && <QuantityTool product="Aardappelen" />}
             {selectedTool === "units" && <UnitsTool />}
           </div>
         ) : (
