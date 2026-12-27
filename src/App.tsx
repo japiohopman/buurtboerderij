@@ -2,14 +2,18 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { demoTasks, mepTasks, recipes, storageLocations, type AppSection, type KitchenTask, type RecipeSummary } from "./data/demoData";
 import { Icon, type IconName } from "./components/Icon";
 import { AccessGate } from "./components/AccessGate";
+import { ToolsOverlay } from "./components/ToolsOverlay";
 import type { Tables } from "./lib/supabase/database.types";
 
-const navigation: { id: AppSection; label: string; icon: IconName }[] = [
+type NavigationItem = { id: AppSection | "tools"; label: string; icon: IconName };
+
+const navigation: NavigationItem[] = [
   { id: "today", label: "Vandaag", icon: "home" },
   { id: "board", label: "Keukenbord", icon: "board" },
   { id: "mep", label: "MEP", icon: "chef" },
   { id: "recipes", label: "Recepten", icon: "book" },
-  { id: "stock", label: "Voorraad", icon: "stock" }
+  { id: "stock", label: "Voorraad", icon: "stock" },
+  { id: "tools", label: "Tools", icon: "calculator" }
 ];
 
 const titles: Record<AppSection, { title: string; subtitle: string }> = {
@@ -746,6 +750,15 @@ function StockPage() {
 
 function KitchenApp({ onLock }: { onLock: () => void }) {
   const [activeSection, setActiveSection] = useState<AppSection>("today");
+  const [toolsOpen, setToolsOpen] = useState(false);
+
+  function selectNavigation(id: NavigationItem["id"]) {
+    if (id === "tools") {
+      setToolsOpen(true);
+      return;
+    }
+    setActiveSection(id);
+  }
 
   function renderPage() {
     switch (activeSection) {
@@ -769,7 +782,7 @@ function KitchenApp({ onLock }: { onLock: () => void }) {
         <button className="lock-button" type="button" onClick={onLock}><Icon name="lock" size={17} /> Vergrendel</button>
       </header>
       <aside className="desktop-navigation" aria-label="Hoofdnavigatie">
-        {navigation.map((section) => <SectionButton key={section.id} section={section} active={activeSection === section.id} onSelect={() => setActiveSection(section.id)} />)}
+        {navigation.map((section) => <SectionButton key={section.id} section={section} active={section.id === "tools" ? toolsOpen : activeSection === section.id} onSelect={() => selectNavigation(section.id)} />)}
       </aside>
       <main className="app-main">
         <PageIntro section={activeSection} />
@@ -778,8 +791,9 @@ function KitchenApp({ onLock }: { onLock: () => void }) {
         <footer className="app-footer">Buurtboerderij · Keukenassistent <span>eerste proefopzet</span></footer>
       </main>
       <nav className="mobile-navigation" aria-label="Hoofdnavigatie">
-        {navigation.map((section) => <SectionButton key={section.id} section={section} active={activeSection === section.id} onSelect={() => setActiveSection(section.id)} compact />)}
+        {navigation.map((section) => <SectionButton key={section.id} section={section} active={section.id === "tools" ? toolsOpen : activeSection === section.id} onSelect={() => selectNavigation(section.id)} compact />)}
       </nav>
+      {toolsOpen && <ToolsOverlay onClose={() => setToolsOpen(false)} />}
     </div>
   );
 }

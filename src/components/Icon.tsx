@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "board" | "chef" | "book" | "stock" | "plus" | "check" | "clock" | "pin" | "snowflake" | "fridge" | "folder" | "arrow" | "list" | "info" | "package" | "lock";
+export type IconName = "home" | "board" | "chef" | "book" | "stock" | "plus" | "check" | "clock" | "pin" | "snowflake" | "fridge" | "folder" | "arrow" | "list" | "info" | "package" | "lock" | "calculator" | "arrow-left" | "close";
 
 const paths: Record<IconName, string> = {
   home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z",
@@ -19,7 +19,10 @@ const paths: Record<IconName, string> = {
   list: "M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v6 M12 7h.01",
   package: "m12 3 9 5-9 5-9-5 9-5z M3 8v9l9 5 9-5V8 M12 13v9",
-  lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"
+  lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+  calculator: "M5 3h14v18H5z M8 7h8v3H8z M8 14h.01 M12 14h.01 M16 14h.01 M8 18h.01 M12 18h.01 M16 18h.01",
+  "arrow-left": "M19 12H5 M12 19l-7-7 7-7",
+  close: "M18 6 6 18 M6 6l12 12"
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {
