@@ -226,3 +226,11 @@
   .tool-key { min-height: 58px; font-size: 19px; }
   .tool-calculator-display { min-height: 105px; }
 }
+
+@media (min-width: 900px) {
+  .tools-overlay-dismiss {
+    display: block;
+    background: transparent;
+  }
+  .tools-overlay-dismiss.is-hidden-desktop { display: none; }
+}
